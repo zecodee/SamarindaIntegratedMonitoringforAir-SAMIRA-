@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SAMIRA — Pemantauan Kualitas Udara Kota Samarinda</title>
+  <meta name="description" content="Sistem pemantauan kualitas udara berbasis Internet of Things (IoT) secara real-time untuk mendukung Smart Environment dan Green City di Kota Samarinda.">
+  <meta property="og:title" content="SAMIRA — Pemantauan Kualitas Udara Kota Samarinda">
+  <meta property="og:description" content="Visualisasi kualitas udara real-time, grafik historis harian hingga tahunan, dan dokumentasi perangkat IoT di Kota Samarinda.">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#F4F4EF">
+  <link rel="icon" type="image/png" href="assets/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="stylesheet" href="css/styles.css"><link rel="stylesheet" href="css/culture.css">
+</head>
+<body>
+<div class="splash" aria-hidden="true"><div><img src="assets/logo.png" alt=""><b>SAMIRA</b><i></i><small>Kota Tepian · Samarinda</small></div></div>
+<header class="top">
+  <div class="wrap hbar">
+    <a href="#beranda" class="brand"><img src="assets/logo.png" alt="SAMIRA"><span>SAMIRA</span></a>
+    <nav id="nav" aria-label="Navigasi utama">
+      <a data-s="pemantauan" href="#pemantauan">Pemantauan</a><a data-s="tentang" href="#tentang">Tentang</a><a data-s="perangkat" href="#perangkat">Perangkat IoT</a><a data-s="dokumentasi-video" href="#dokumentasi-video">Video</a><a data-s="tim" href="#tim">Tim</a>
+    </nav>
+    <div class="bar-r"><a href="#survei" class="btn">Isi Survei</a>
+      <button id="menu" class="menu" type="button" aria-expanded="false" aria-controls="drawer" aria-label="Menu navigasi"><span></span><span></span><span></span></button></div>
+  </div>
+  <div id="progress" aria-hidden="true"></div>
+  <nav id="drawer" aria-label="Navigasi seluler"><a href="#pemantauan">Pemantauan</a><a href="#tentang">Tentang</a><a href="#perangkat">Perangkat IoT</a><a href="#dokumentasi-video">Video</a><a href="#tim">Tim</a><a href="#survei" class="btn">Isi Survei</a></nav>
+</header>
+
+<main>
+<!-- ================= BERANDA: SKALA REAL-TIME ================= -->
+<section id="beranda" class="hero grid-bg"><canvas id="wind" aria-hidden="true"></canvas><p class="wind-hint mono" aria-hidden="true"><i></i>Gerakkan kursor untuk meniup aliran udara</p><div id="hero" class="wrap is-empty">
+  <div class="masthead">
+    <div><p class="eyebrow mono">Samarinda Integrated Monitoring for Air · Observatorium Kualitas Udara Publik</p>
+      <h1>Skala Kualitas Udara Kota Samarinda Secara Real-Time</h1></div>
+    <div class="cov"><p class="mono sm muted">Cakupan Agregasi Rata-Rata Perangkat Aktif</p>
+      <p><b id="cov-nodes">Menunggu data…</b><span class="sep">·</span><span id="cov-time" class="mono teal sm"></span></p>
+      <p id="conn" class="conn" data-state="wait" role="status" aria-live="polite"><span class="dot"></span><span id="conn-text">Menghubungkan ke server…</span></p></div>
+  </div>
+  <div id="api-help" class="notice" hidden><b>Belum dapat terhubung ke API.</b> Alamat yang dipakai: <code id="api-url"></code>. Ubah di <code>js/config.js</code> (<code>API_BASE_URL</code>), pastikan backend aktif, berupa HTTPS bila situs di Vercel, dan CORS mengizinkan domain ini.</div>
+
+  <div class="stage">
+    <div class="scale-card"><div class="leap-layer" aria-hidden="true"></div>
+      <canvas id="flow" aria-hidden="true"></canvas>
+      <div class="sc-top"><div><p class="mono sm sage">Lingkup Wilayah · Kota Samarinda, Kalimantan Timur</p><h2>Skala Kualitas Udara Samarinda</h2></div>
+        <div class="mono sm sage live-tag"><span class="pulse-dot"></span>Aliran Sensor Live</div></div>
+      <div class="sc-mid">
+        <div class="gauge-wrap">
+          <svg id="gauge" viewBox="0 0 260 154" role="img" aria-label="Skala kualitas udara rata-rata Kota Samarinda">
+            <g id="g-ticks"></g>
+            <path d="M 26 128 A 104 104 0 0 1 234 128" fill="none" stroke="#F4F4EF" stroke-opacity=".14" stroke-width="16" stroke-linecap="round"/>
+            <path id="g-arc" d="M 26 128 A 104 104 0 0 1 234 128" fill="none" stroke="#A9CDB8" stroke-width="16" stroke-linecap="round"/>
+            <circle id="g-dot" cx="26" cy="128" r="5" fill="#F4F4EF" stroke="#123B36" stroke-width="2.5"/>
+          </svg>
+          <div class="readout"><span id="g-gas" class="big mono">—</span><span id="g-cat" class="cat-lbl">Menunggu data</span></div>
+        </div>
+        <div class="matrix">
+          <div class="mx2"><div><p class="mono sm sage">Indeks Udara (IKU)</p><p class="v mono"><span id="m-aqi">—</span><small>ISPU</small></p></div>
+            <div><p class="mono sm sage">Estimasi Gas</p><p class="v mono">~<span id="m-ppm">—</span><small>ppm</small></p></div></div>
+          <div class="mx2 b"><div><p class="mono sm sage"><svg class="ic tan" viewBox="0 0 24 24"><path d="M14 4v10.5a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg>Suhu Samarinda</p><p class="v2 mono"><span id="m-temp">—</span><small>°C</small></p></div>
+            <div><p class="mono sm sage"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3s6 6.2 6 11a6 6 0 0 1-12 0c0-4.800 6-11 6-11Z"/></svg>Kelembapan</p><p class="v2 mono"><span id="m-hum">—</span><small>%</small></p></div></div>
+          <div id="adv-box" class="advice"><p id="adv-title" class="mono sm tan">Rekomendasi Kondisi Saat Ini</p><p id="adv" class="adv">Menunggu pembacaan pertama dari perangkat IoT…</p><p id="adv-act" class="sm sage"></p></div>
+        </div>
+      </div>
+      <div class="sc-bot">
+        <div class="row-b sm"><b>Skala Ambang Kualitas Udara SAMIRA (arahkan kursor pada rentang untuk detail panduan)</b><span class="mono sage">Skala Aktual: <span id="s-actual">—</span> / 600</span></div>
+        <div class="bar"><span id="s-pointer" class="ptr"></span><div id="s-bands" class="bands"><i style="background:#3E8E7E"></i><i style="background:#B67B3E"></i><i style="background:#B44D38"></i><i style="background:#8A2E1E"></i></div></div>
+        <div id="s-cells" class="cells">
+          <div class="cell" tabindex="0"><span>🟩 &nbsp &nbsp Baik</span><small class="mono">0 – 99</small></div>
+          <div class="cell" tabindex="0"><span>🟨 &nbsp &nbsp Sedang</span><small class="mono">100 – 299</small></div>
+          <div class="cell" tabindex="0"><span>🟧 &nbsp &nbsp Tidak Sehat</span><small class="mono">300 – 499</small></div>
+          <div class="cell" tabindex="0"><span>🟥 &nbsp &nbsp Berbahaya</span><small class="mono">500+</small></div>
+        </div>
+      </div>
+    </div>
+    <div class="map-col">
+      <div class="map-card"><div id="map" role="region" aria-label="Peta lokasi stasiun pemantauan Samarinda"></div></div>
+      <div class="st-card"><p class="mono sm muted st-h">Stasiun Pemantauan · pembacaan terbaru</p><div id="stations"></div><p id="stations-empty" class="muted sm" hidden>Belum ada perangkat terdaftar.</p></div>
+    </div>
+  </div>
+</div></section>
+
+<div class="wave-div" data-c="sage" aria-hidden="true"></div>
+
+<!-- ================= PEMANTAUAN ================= -->
+<section id="pemantauan" class="sec"><div class="wrap">
+  <div class="head reveal"><div><p class="eyebrow mono">Tren Real-Time &amp; Historis Kualitas Udara Kota Samarinda</p><h2 class="h2">Grafik Kualitas Udara, Kadar Gas, Suhu &amp; Kelembapan</h2></div>
+    <p class="lead">Pembaruan data sensor berlangsung otomatis secara real-time. Telusuri tren indeks kualitas udara, kadar gas MQ-135, suhu, dan kelembapan Kota Samarinda dari harian hingga tahunan.</p></div>
+
+  <div class="strip s4 reveal">
+    <div><p class="mono sm muted">Total Pengukuran</p><p class="kv mono"><span id="k-total">0</span></p></div>
+    <div><p class="mono sm muted">Pengukuran Hari Ini</p><p class="kv mono"><span id="k-today">0</span></p></div>
+    <div><p class="mono sm muted">Rata-rata Gas Hari Ini</p><p class="kv mono"><span id="k-avg">0</span></p></div>
+    <div><p class="mono sm muted">Puncak Gas Hari Ini</p><p class="kv mono"><span id="k-peak">0</span></p></div>
+  </div>
+
+  <div class="controls reveal">
+    <div id="seg-period" class="seg" role="group" aria-label="Filter periode waktu grafik"><button type="button" class="on" aria-pressed="true" data-v="harian">Harian</button><button type="button" aria-pressed="false" data-v="bulanan">Bulanan</button><button type="button" aria-pressed="false" data-v="tahunan">Tahunan</button></div>
+    <div id="seg-metric" class="seg teal" role="group" aria-label="Pilih parameter grafik"><button type="button" class="on" aria-pressed="true" data-v="air_quality">Kualitas Udara</button><button type="button" aria-pressed="false" data-v="gas_value">Kadar Gas</button><button type="button" aria-pressed="false" data-v="temperature">Suhu (°C)</button><button type="button" aria-pressed="false" data-v="humidity">Kelembapan (%)</button></div>
+  </div>
+
+  <div class="chart-head reveal"><div><p id="ch-title" class="ct">Indeks Kualitas Udara Kota Samarinda (IKU / ISPU)</p><p id="ch-sub" class="sm muted"></p></div><div id="ch-readout" class="readout-pill mono" aria-live="off"></div></div>
+  <div id="chart-box" class="chart-box reveal"><div id="chart"></div><div class="skeleton" aria-hidden="true"></div><p id="chart-err" class="notice sm" hidden>Gagal memuat data grafik dari API. Mencoba lagi pada pembaruan berikutnya.</p></div>
+
+  <div class="strip s4 reveal">
+    <div><p class="mono sm muted">Rata-Rata Periode</p><p class="kv mono"><span id="cs-avg">0</span> <small class="cs-u"></small></p></div>
+    <div><p class="mono sm muted">Nilai Minimum</p><p class="kv mono teal"><span id="cs-min">0</span> <small class="cs-u"></small></p></div>
+    <div><p class="mono sm muted">Nilai Maksimum</p><p class="kv mono"><span id="cs-max">0</span> <small class="cs-u"></small></p></div>
+    <div><p class="mono sm muted">Rentang Query Data</p><p id="cs-range" class="mono sm"><b>—</b></p></div>
+  </div>
+
+  <div class="hist reveal">
+    <div class="head2"><div><h3>Catatan Pembacaan Sensor Terbaru</h3><p class="sm muted">Menampilkan <span id="hist-count">0</span> entri pengukuran terkini (Waktu Indonesia Tengah) · baris baru muncul otomatis</p></div>
+      <div class="filters"><label class="sr" for="hist-search">Cari lokasi atau kode perangkat</label><input id="hist-search" type="search" placeholder="Cari lokasi atau kode..."><label class="sr" for="hist-filter">Filter perangkat</label><select id="hist-filter"><option value="all">Semua Perangkat</option></select></div></div>
+    <div class="tbl"><table><thead><tr><th>Waktu Rekam (WITA)</th><th>Lokasi Pemantauan</th><th>Kode Node</th><th class="r">Kadar Gas</th><th class="r">Suhu</th><th class="r">Kelembapan</th><th>Kategori</th></tr></thead><tbody id="hist-body"></tbody></table>
+      <p id="hist-empty" class="empty">Belum ada data pembacaan yang sesuai.</p></div>
+  </div>
+</div></section>
+
+<!-- ================= TENTANG ================= -->
+<section id="tentang" class="sec alt"><div class="wrap about">
+  <aside class="reveal"><p class="eyebrow mono">Tentang Proyek SAMIRA</p><h2 class="h2">Smart Environmental Monitoring for a Sustainable Samarinda</h2>
+    <p class="lead">SAMIRA mengintegrasikan node sensor MQ-135 dan DHT22, backend Laravel dengan basis data MySQL, serta antarmuka publik terbuka agar warga Kota Samarinda dapat memantau kualitas udara secara transparan tanpa hambatan login.</p>
+    <div class="lockup"><img src="assets/logo.png" alt="Lambang Pesut Mahakam SAMIRA" loading="lazy"><div><p class="mono sm teal">Filosofi Pesut Mahakam &amp; Alam Tepian</p><p class="sm muted">Siluet satwa endemik Sungai Mahakam berpadu dengan palet Hutan Tropis, Daun Teh, dan Tenun Tanah Kalimantan sebagai simbol keseimbangan ekologi Samarinda.</p></div></div></aside>
+  <div class="about-r">
+    <div class="cols2 reveal"><div><p class="mono sm teal">01 · Konteks Lokal Samarinda</p><h3>Mengapa pemantauan udara mikro dibutuhkan?</h3><p class="muted">Aktivitas lalu lintas simpang kota, kelembapan lembah Sungai Mahakam, serta potensi kabut asap musiman menuntut pembacaan udara di tingkat kawasan yang mudah dibaca warga setiap hari.</p></div>
+      <div><p class="mono sm teal">02 · Arsitektur Publik &amp; Admin</p><h3>Transparansi data tanpa login pengguna</h3><p class="muted">Pengelolaan titik lokasi, token perangkat, dan ambang batas peringatan dijalankan pada panel admin Laravel, sementara situs ini berfokus menyajikan data real-time bagi masyarakat umum.</p></div></div>
+    <div class="block reveal"><div class="head2"><div><p class="mono sm teal">Metodologi Research &amp; Development</p><h3>5 Tahap Model Prototyping SAMIRA</h3></div><span class="sm muted">Pilih tahap untuk meninjau keluaran riset</span></div>
+      <div id="rd-tabs" class="seg five" role="tablist" aria-label="Tahapan R&D Prototyping SAMIRA"></div><div id="rd-panel" class="panel" aria-live="polite"></div></div>
+    <div class="block reveal"><div><p class="mono sm teal">Keselarasan Pembangunan Berkelanjutan</p><h3>Kontribusi terhadap Sustainable Development Goals (SDGs)</h3></div>
+      <div class="split"><div id="sdg-tabs" class="vlist" role="tablist" aria-label="Pilih target SDG SAMIRA"></div><div id="sdg-panel" class="panel pad" aria-live="polite"></div></div></div>
+  </div>
+</div></section>
+
+<!-- ================= PERANGKAT IOT ================= -->
+<div class="wave-div" data-c="sage" aria-hidden="true"></div>
+<section id="perangkat" class="sec"><div class="wrap">
+  <div class="head reveal"><div><p class="eyebrow mono">Dokumentasi Perangkat IoT &amp; Cara Kerja SAMIRA</p><h2 class="h2">Arsitektur sistem dari sensor ESP32 hingga dasbor publik</h2></div>
+    <p class="lead">Klik setiap tahap di sebelah diagram arsitektur untuk meninjau alur pengiriman data dari MQ-135 dan DHT22 melalui mikrokontroler ESP32, Cloudflare Tunnel, hingga Backend Laravel.</p></div>
+  <div class="split7 reveal">
+    <div><figure class="arch scan"><img src="assets/arsitektur.png" alt="Diagram resmi Arsitektur Sistem SAMIRA: Perangkat IoT (MQ-135, DHT22, ESP32) terhubung melalui Cloudflare Tunnel ke Backend Laravel (REST API, Admin Panel, Database MySQL) dan disajikan ke Frontend Publik." loading="lazy"><figcaption class="row-b mono sm"><span>Skema Alur End-to-End Sistem SAMIRA</span><span class="muted">ESP32 · Cloudflare Tunnel · Laravel · Publik</span></figcaption></figure>
+      <div id="pipe-panel" class="strip-detail row-b" aria-live="polite"></div></div>
+    <div id="pipe-tabs" class="vlist pipe" role="tablist" aria-label="Tahapan cara kerja arsitektur SAMIRA"></div>
+  </div>
+  <div class="split7 reveal mt">
+    <div class="spec"><div class="head2"><div><p class="mono sm teal">Spesifikasi Node Sensor</p><h3>Perangkat Keras Lapangan SAMIRA (ESP32)</h3></div><div id="hw-tabs" class="ul" role="tablist" aria-label="Pilih komponen perangkat keras"></div></div><div id="hw-panel" class="panel" aria-live="polite"></div></div>
+    <div class="spec"><div><p class="mono sm teal">Arsitektur Layanan &amp; Keamanan</p><h3>Prinsip Pengelolaan Data Publik</h3><p class="sm muted">Sistem memisahkan antarmuka publik dan panel administrasi internal demi menjaga integritas data pemantauan.</p></div><div id="sec-tabs" class="chips" role="tablist" aria-label="Prinsip keamanan dan layanan publik SAMIRA"></div><div id="sec-panel" class="panel pad" aria-live="polite"></div></div>
+  </div>
+</div></section>
+
+<!-- ================= VIDEO ================= -->
+<section id="dokumentasi-video" class="sec alt"><div class="wrap">
+  <div class="head reveal"><div><p class="eyebrow mono">Video Penjelasan &amp; Dokumentasi Proyek · YouTube</p><h2 class="h2">Dokumentasi video alur kerja IoT, Backend, dan Frontend SAMIRA</h2></div>
+    <p class="lead">Putar langsung video di bawah atau pilih bab untuk meninjau perakitan perangkat ESP32, layanan Backend Laravel &amp; Cloudflare Tunnel, hingga dasbor publik.</p></div>
+  <div class="split7 reveal"><div><div class="yt"><iframe id="yt" title="Dokumentasi Video SAMIRA" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen loading="lazy"></iframe></div>
+      <div class="chapter row-b"><div id="ch-panel" aria-live="polite"></div><div class="btns"><button id="yt-play" type="button" class="btn sm">▶ Putar Bab Ini</button><a id="yt-ext" class="btn ghost sm" target="_blank" rel="noopener noreferrer">YouTube ↗</a></div></div></div>
+    <div id="ch-tabs" class="vlist" role="tablist" aria-label="Daftar bab video dokumentasi proyek SAMIRA"></div></div>
+</div></section>
+
+<!-- ================= TIM ================= -->
+<div class="wave-div" data-c="tan" aria-hidden="true"></div>
+<section id="tim" class="sec"><div class="wrap">
+  <div class="head reveal"><div><p class="eyebrow mono">Tim Pengembang Proyek · 6 Kreator Samarinda</p><h2 class="h2">Tim Creators SAMIRA</h2></div></div>
+  <div id="team-filter" class="seg" role="group" aria-label="Filter divisi tim kreator"></div>
+  <div id="team-grid" class="team reveal"></div>
+</div></section>
+
+<!-- ================= SURVEI ================= -->
+<section id="survei" class="survey"><div class="wrap reveal">
+  <div><p class="eyebrow mono sage">Survei Evaluasi Pengguna &amp; Masyarakat Kota Samarinda</p><h2 class="h2 light">Suara warga membantu menjaga ketajaman informasi udara Samarinda</h2>
+    <p class="lead light">Pilih salah satu aspek di bawah untuk melihat topik evaluasi yang akan Anda nilai melalui formulir survei eksternal bersama Tim Riset &amp; Jurnal SAMIRA.</p>
+    <div id="sv-tabs" class="cards3" role="tablist" aria-label="Fokus aspek survei evaluasi SAMIRA"></div><div id="sv-panel" class="sv-panel" aria-live="polite"></div></div>
+  <div class="invite"><img src="assets/logo.png" alt="Emblem Pesut SAMIRA" loading="lazy"><p class="mono sm teal">Kuesioner Terbuka</p><h3>Formulir Evaluasi SAMIRA</h3><span class="chip">2–3 Menit</span>
+    <p class="mono sm muted">3 Fokus Evaluasi · Tanpa Login · Dikelola Tim Riset SAMIRA</p><p class="sm muted">Pengisian dilakukan langsung melalui tautan Google Form resmi tim peneliti. Seluruh masukan warga Samarinda menjadi landasan penyempurnaan sistem pemantauan udara kota.</p>
+    <a id="sv-link" class="btn block" target="_blank" rel="noopener noreferrer">Isi Survei Evaluasi SAMIRA ↗</a></div>
+</div></section>
+</main>
+
+<footer class="foot"><div class="foot-waves" aria-hidden="true"><svg viewBox="0 0 1200 90" preserveAspectRatio="none"><path class="fw fw1" d="M0 40C100 10 200 70 300 40S500 10 600 40 800 70 900 40 1100 10 1200 40 1400 70 1500 40 1700 10 1800 40V90H0Z"/><path class="fw fw2" d="M0 55C100 35 200 80 300 55S500 35 600 55 800 80 900 55 1100 35 1200 55 1400 80 1500 55 1700 35 1800 55V90H0Z"/></svg></div><div class="foot-dots" aria-hidden="true"><i style="--x:6%;--d:0.0s;--s:5px;--t:9.0s"></i><i style="--x:14%;--d:2.1s;--s:8px;--t:12.0s"></i><i style="--x:24%;--d:4.0s;--s:4px;--t:8.0s"></i><i style="--x:33%;--d:1.0s;--s:7px;--t:11.0s"></i><i style="--x:45%;--d:5.0s;--s:5px;--t:10.0s"></i><i style="--x:55%;--d:3.0s;--s:9px;--t:13.0s"></i><i style="--x:64%;--d:6.0s;--s:4px;--t:9.0s"></i><i style="--x:73%;--d:2.0s;--s:7px;--t:12.0s"></i><i style="--x:82%;--d:4.5s;--s:5px;--t:10.0s"></i><i style="--x:91%;--d:1.5s;--s:8px;--t:11.0s"></i><i style="--x:38%;--d:7.0s;--s:6px;--t:14.0s"></i><i style="--x:68%;--d:8.0s;--s:5px;--t:9.0s"></i></div><div class="wrap"><img class="foot-logo" src="assets/logo.png" alt="Logo SAMIRA"><p><b>SAMIRA</b></p><p class="sm muted">Smart Environmental Monitoring for a Sustainable Samarinda</p><p class="loc">Universitas Mulawrman - Fakultas Teknik - Program Studi Sistem Informasi</p>
+  <nav aria-label="Navigasi footer"><a href="#pemantauan">Pemantauan</a><a href="#tentang">Tentang</a><a href="#perangkat">Perangkat IoT</a><a href="#dokumentasi-video">Video</a><a href="#tim">Tim</a><a href="#survei">Survei</a></nav><p class="sm muted">© 2026 Kelompok S.KOM. All rights reserved.</p><button type="button" class="totop" id="totop" aria-label="Kembali ke atas"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Kembali ke atas</button></div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/content.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

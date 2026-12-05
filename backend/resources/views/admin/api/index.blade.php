@@ -11,10 +11,6 @@
 
     <x-admin.page-head title="Dokumentasi API" subtitle="{{ $docs['base_note'] }}">
         <x-slot:actions>
-            <button type="button" data-sam-copy="{{ $baseUrl . '/api' }}" class="btn btn-secondary">
-                <x-admin.icon name="copy" class="w-4 h-4"/>
-                Salin Basis URL
-            </button>
         </x-slot:actions>
     </x-admin.page-head>
 
@@ -72,13 +68,11 @@
                 <p class="label-mono">Daftar Endpoint</p>
                 <nav class="mt-3 space-y-1" aria-label="Daftar endpoint">
                     <a href="#autentikasi" class="sidebar-link !text-ink hover:!bg-sage-100 hover:!text-forest rounded-lg !px-2.5 !py-2 block">
-                        <x-admin.icon name="key" class="w-4 h-4 shrink-0"/>
                         <span class="text-sm">Autentikasi</span>
                     </a>
                     @foreach ($docs['groups'] as $group)
                         <a href="#{{ $group['anchor'] }}" class="sidebar-link !text-ink hover:!bg-sage-100 hover:!text-forest rounded-lg !px-2.5 !py-2 block">
-                            <x-admin.icon name="arrow-right" class="w-4 h-4 shrink-0"/>
-                            s<span class="text-sm">{{ $group['title'] }}</span>
+                            <span class="text-sm">{{ $group['title'] }}</span>
                         </a>
                     @endforeach
                 </nav>

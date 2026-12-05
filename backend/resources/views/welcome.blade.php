@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>SAMIRA — Samarinda Integrated Monitoring for Air</title>
+    <title>SAMIRA</title>
     <meta name="description" content="Sistem pemantauan kualitas udara berbasis IoT untuk mendukung Green City Kota Samarinda.">
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
 
@@ -14,7 +14,7 @@
 
     <style>
         /* ============================================================
-           SAMIRA — Gerbang Publik
+           SAMIRA
            Palet brand: Warm White #F4F4EF · Sage #A9CDB8 · Tan #C4A68A
            Teal Leaf #3E8E7E · Deep Forest #123B36
            ============================================================ */

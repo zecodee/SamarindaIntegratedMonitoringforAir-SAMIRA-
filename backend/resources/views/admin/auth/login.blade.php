@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <title>Masuk — SAMIRA Admin</title>
+    <title>Login SAMIRA</title>
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -64,9 +64,9 @@
                 </p>
 
                 <h1 class="mt-6 font-display text-[2.6rem] xl:text-5xl font-bold leading-[1.08] tracking-tight">
-                    Menghirup data,<br>
-                    menjaga udara<br>
                     <span class="relative inline-block text-sage-300">
+                        Sistem Pemantauan<br>
+                        Kualitas Udara di<br>
                         Samarinda.
                         <svg class="absolute -bottom-2 left-0 w-full" viewBox="0 0 200 12" fill="none" preserveAspectRatio="none" aria-hidden="true">
                             <path d="M2 8 C 60 2, 140 12, 198 5" stroke="#c4a68a" stroke-width="3" stroke-linecap="round" class="animate-fade-in" style="animation-delay:.9s"/>
@@ -185,7 +185,7 @@
                             <div class="relative">
                                 <x-admin.icon name="mail" class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-faint"/>
                                 <input id="email" type="email" name="email" value="{{ old('email') }}"
-                                       required autocomplete="email" placeholder="nama@instansi.ac.id"
+                                       required autocomplete="email" placeholder="nama_email@gmail.com"
                                        class="input pl-11 {{ $errors->has('email') ? 'input-error' : '' }}"
                                        aria-invalid="{{ $errors->has('email') ? 'true' : 'false' }}">
                             </div>
@@ -226,23 +226,6 @@
                             <x-admin.icon name="arrow-right" class="w-4 h-4"/>
                         </button>
                     </form>
-
-                    {{-- Kredensial demo (hanya lingkungan lokal) --}}
-                    @if (app()->environment('local'))
-                        <div class="mt-5 rounded-xl border border-dashed border-sage-300 bg-sage-50 p-3.5">
-                            <div class="flex items-start gap-2.5">
-                                <x-admin.icon name="key" class="mt-0.5 w-4 h-4 text-tan-700 shrink-0"/>
-                                <div class="min-w-0 text-xs leading-relaxed">
-                                    <p class="font-semibold text-forest">Akun demo tersedia</p>
-                                    <p class="mt-0.5 font-mono text-muted">admin@samira.test · samira123</p>
-                                    <button type="button" data-sam-demo-fill data-email="admin@samira.test" data-password="samira123"
-                                            class="mt-2 text-xs font-semibold text-leaf-700 hover:text-leaf-600">
-                                        Isi otomatis →
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    @endif
                 </div>
 
                 <p class="mt-6 text-center text-xs text-faint animate-fade-in" style="animation-delay:.5s">
