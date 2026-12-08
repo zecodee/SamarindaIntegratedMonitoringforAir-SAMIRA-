@@ -52,9 +52,18 @@ export const api = {
     const j = await get('/sensor-data/history', { device_code: dev.device_code, per_page: 1 });
     return j.data?.[0] ? reading(j.data[0], dev) : null;
   },
+  /* history(): per_page backend dibatasi max 100 → ambil beberapa halaman bila perlu. */
   async history(deviceCode, perPage) {
-    const j = await get('/sensor-data/history', { device_code: deviceCode, per_page: perPage });
-    return (j.data || []).map((r) => reading(r));
+    const first = await get('/sensor-data/history', { device_code: deviceCode, per_page: Math.min(perPage, 100) });
+    const rows = (first.data || []).map((r) => reading(r));
+    const last = first.pagination?.last_page ?? 1;
+    for (let p = 2; p <= last && rows.length < perPage; p++) {
+      const nx = await get('/sensor-data/history', { device_code: deviceCode, per_page: 100, page: p });
+      const more = (nx.data || []).map((r) => reading(r));
+      if (!more.length) break;
+      rows.push(...more);
+    }
+    return rows;
   },
   async summary(start, end) {
     const j = await get('/sensor-data/summary', { start_date: start, end_date: end });

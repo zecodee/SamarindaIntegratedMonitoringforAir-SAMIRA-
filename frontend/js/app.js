@@ -1,13 +1,13 @@
 import { $, $$, esc, nf, ago, fmtDateTime, fmtTime, todayWITA, LiveValue, bindText } from './util.js';
 import { api, BASE } from './api.js';
 import { classify } from './aq.js';
-import { LiveChart, METRICS, bucketize, livePoint, LIVE_WINDOW } from './chart.js';
+import { LiveChart, METRICS, METRIC_KEYS, DEFAULT_SET, bucketize, livePoint, LIVE_WINDOW } from './chart.js';
 import { initHero } from './hero.js';
 import { initMap } from './map.js';
 import { initChrome, initContent, slider } from './sections.js';
 
 const CFG = window.SAMIRA_CONFIG;
-const S = { stations: [], locs: [], status: [], latest: {}, history: [], period: 'harian', metric: 'air_quality', points: [], filter: 'all', search: '', ready: false, rows: 0 };
+const S = { stations: [], locs: [], status: [], latest: {}, history: [], period: 'harian', metric: 'air_quality', metrics: DEFAULT_SET.slice(), points: [], filter: 'all', search: '', ready: false, rows: 0 };
 let hero, map, chart, lastOk = 0, fails = 0, busy = false, lastSig = '', lastSsig = '', lastLoc = 0, chartReq = 0, lastErr = '';
 
 /* ---------- Gabungkan status perangkat + lokasi (koordinat) ---------- */
@@ -91,29 +91,55 @@ function renderSummary(all, today) {
   if (today) { K['k-today'].set(today.total_readings); K['k-avg'].set(today.gas_avg); K['k-peak'].set(today.gas_max); }
 }
 
-/* ---------- Grafik ---------- */
+/* ---------- Grafik (multi-seri: IKU + Gas + Suhu + Kelembapan sekaligus) ---------- */
 const stat = {};
 function initChartUi() {
   chart = new LiveChart($('#chart'), (i) => readout(i));
   for (const id of ['cs-avg', 'cs-min', 'cs-max']) { const lv = new LiveValue(900); lv.v = 0; lv.to = 0; bindText($('#' + id), lv, 1, false); stat[id] = lv; }
-  const seg = (root, key, cb) => { const b = $$('button', root); b.forEach((x) => x.addEventListener('click', () => { b.forEach((y) => { y.classList.toggle('on', y === x); y.setAttribute('aria-pressed', y === x); }); S[key] = x.dataset.v; cb(); })); slider(root, 'button'); };
-  seg($('#seg-period'), 'period', () => loadChart(true));
-  seg($('#seg-metric'), 'metric', () => { chart.set(S.points, S.metric, false, S.period === 'live'); paintStats(); readout(null); });
+  /* Periode: pilihan tunggal (Langsung jadi yang pertama & utama). */
+  const segP = (root, key, cb) => { const b = $$('button', root); b.forEach((x) => x.addEventListener('click', () => { b.forEach((y) => { y.classList.toggle('on', y === x); y.setAttribute('aria-pressed', y === x); }); S[key] = x.dataset.v; cb(); })); slider(root, 'button'); };
+  segP($('#seg-period'), 'period', () => loadChart(true));
+  /* Metrik: multi-pilih — toggle tiap tombol; wajib minimal satu aktif. */
+  const box = $('#seg-metric');
+  $$('button', box).forEach((x) => x.addEventListener('click', () => {
+    const k = x.dataset.v;
+    const next = S.metrics.includes(k) ? S.metrics.filter((m) => m !== k) : S.metrics.concat(k);
+    if (!next.length) return; /* jangan kosongkan seluruh pilihan */
+    S.metrics = next;
+    x.classList.toggle('on', S.metrics.includes(k)); x.setAttribute('aria-pressed', S.metrics.includes(k));
+    chart.set(S.points, S.metrics, false, S.period === 'live'); paintStats(); readout(chart.hover); paintLegend();
+  }));
+  slider(box, 'button');
+}
+/* Legenda warna seri aktif (titik warna + nama). */
+function paintLegend() {
+  const lg = $('#chart-legend');
+  lg.innerHTML = S.metrics.map((k) => { const m = METRICS[k]; return `<span class="lg"><i style="background:${m.line}"></i>${m.short} <small>(${m.unit})</small></span>`; }).join('');
 }
 function paintStats() {
-  const m = METRICS[S.metric], vals = S.points.map((p) => p[m.v]);
+  /* statistik periode mengikuti metrik pertama yang aktif */
+  const k = S.metrics[0], m = METRICS[k], vals = S.points.map((p) => p[m.v]);
   $$('.cs-u').forEach((e) => (e.textContent = m.unit));
   if (vals.length) { stat['cs-avg'].set(vals.reduce((a, b) => a + b, 0) / vals.length); stat['cs-min'].set(Math.min(...S.points.map((p) => p[m.lo]))); stat['cs-max'].set(Math.max(...S.points.map((p) => p[m.hi]))); }
   const live = S.period === 'live', { start, end } = api.range(live ? 'harian' : S.period);
-  $('#cs-range').textContent = live ? '5 menit terakhir' : start === end ? start : `${start} s.d. ${end}`;
-  $('#ch-title').textContent = m.label; $('#ch-sub').textContent = live ? 'Kota Samarinda · Langsung · 5 menit terakhir · titik baru muncul setiap data masuk (±8 detik)' : `Kota Samarinda · ${{ harian: 'Hari ini (WITA)', bulanan: '30 hari terakhir', tahunan: '12 bulan terakhir' }[S.period]} · ${m.sub}`;
+  $('#cs-range').textContent = live ? '30 menit terakhir' : start === end ? start : `${start} s.d. ${end}`;
+  /* judul mengikuti jumlah seri aktif: gabungan atau nama metrik tunggal */
+  const names = S.metrics.map((k2) => METRICS[k2].short);
+  $('#ch-title').textContent = S.metrics.length === 1 ? METRICS[S.metrics[0]].label : `Tren ${names.join(' · ')} Kota Samarinda`;
+  const scope = { harian: '24 jam terakhir per jam (00–23 WITA)', bulanan: '30 hari terakhir per hari', tahunan: '12 bulan terakhir per bulan' }[S.period];
+  $('#ch-sub').textContent = live
+    ? 'Kota Samarinda · Langsung · 30 menit terakhir · titik baru muncul setiap data masuk (±8 detik)'
+    : `Kota Samarinda · ${scope} · aktif: ${names.join(', ')}`;
 }
 function readout(i) {
-  const p = i === null || i === undefined ? S.points[S.points.length - 1] : S.points[i], m = METRICS[S.metric], el = $('#ch-readout');
+  const p = i === null || i === undefined ? S.points[S.points.length - 1] : S.points[i], el = $('#ch-readout');
   if (!p) { el.innerHTML = '<span class="muted">Belum ada data pada rentang ini</span>'; return; }
   const b = classify(p.gas);
-  el.innerHTML = `<span class="muted">${esc(p.full)}</span><i></i><b>${nf(p[m.v], m.dec)} ${m.unit}</b>${S.metric === 'air_quality' ? `<span style="color:${b.accent};font-weight:700">${b.symbol} ${b.key}</span>` : ''}<span class="muted">Min ${nf(p[m.lo], m.dec)} · Maks ${nf(p[m.hi], m.dec)}</span>`;
+  const chips = S.metrics.map((k) => { const m = METRICS[k]; return `<b style="color:${m.line}">${m.short}</b> <b>${nf(p[m.v], m.dec)} ${m.unit}</b> <span class="muted">(${nf(p[m.lo], m.dec)}–${nf(p[m.hi], m.dec)})</span>`; }).join('<i></i>');
+  el.innerHTML = `<span class="muted">${esc(p.full)}</span><i></i>${chips}${S.metrics.includes('air_quality') || S.metrics.includes('gas_value') ? `<span style="color:${b.accent};font-weight:700">${b.symbol} ${b.key}</span>` : ''}`;
 }
+/* Gagal 1× hanya karena jaringan sesaat tidak perlu alarm: tampilkan setelah 2 kali gagal beruntun. */
+let chartFails = 0;
 async function loadChart(reset) {
   const id = ++chartReq, box = $('#chart-box');
   if (reset) box.classList.add('loading');
@@ -122,14 +148,22 @@ async function loadChart(reset) {
     let pts;
     if (live) {
       const lt = Object.values(S.latest).sort((a, b) => b.at - a.at)[0];
-      const rows = lt ? await api.history(lt.device_code, 45) : [];
+      const rows = lt ? await api.history(lt.device_code, 230) : []; /* ±30 menit @ 8 dtk */
       pts = rows.filter((r) => r.at).sort((a, b) => a.at - b.at).map(livePoint);
       const last = pts[pts.length - 1]; if (last) pts = pts.filter((p) => p.t >= last.t - LIVE_WINDOW - 5000);
     } else pts = bucketize(await api.chart(S.period), S.period);
     if (id !== chartReq) return;
-    S.points = pts; chart.set(S.points, S.metric, reset, live); paintStats(); readout(chart.hover);
-    $('#chart-err').hidden = true;
-  } catch (e) { if (id === chartReq) $('#chart-err').hidden = false; } finally { if (id === chartReq) box.classList.remove('loading'); }
+    S.points = pts; chartFails = 0; $('#chart-err').hidden = true;
+    chart.set(S.points, S.metrics, reset, live); paintStats(); readout(chart.hover); paintLegend();
+  } catch (e) {
+    if (id !== chartReq) return;
+    chartFails++;
+    const el = $('#chart-err');
+    el.textContent = chartFails >= 2
+      ? `Gagal memuat data grafik dari API (${chartFails}× beruntun). Menampilkan data terakhir yang tersimpan — dicoba lagi otomatis setiap beberapa detik.`
+      : 'Sambungan ke server terputus sesaat — mencoba lagi otomatis.';
+    el.hidden = chartFails < 2;
+  } finally { if (id === chartReq) box.classList.remove('loading'); }
 }
 
 /* ---------- Siklus pengambilan data ---------- */

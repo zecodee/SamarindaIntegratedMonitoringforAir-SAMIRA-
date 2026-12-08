@@ -98,12 +98,13 @@
   </div>
 
   <div class="controls reveal">
-    <div id="seg-period" class="seg" role="group" aria-label="Filter periode waktu grafik"><button type="button" class="on" aria-pressed="true" data-v="harian">Harian</button><button type="button" aria-pressed="false" data-v="bulanan">Bulanan</button><button type="button" aria-pressed="false" data-v="tahunan">Tahunan</button><button type="button" aria-pressed="false" data-v="live"><i class="ld" aria-hidden="true"></i>Langsung</button></div>
-    <div id="seg-metric" class="seg teal" role="group" aria-label="Pilih parameter grafik"><button type="button" class="on" aria-pressed="true" data-v="air_quality">Kualitas Udara</button><button type="button" aria-pressed="false" data-v="gas_value">Kadar Gas</button><button type="button" aria-pressed="false" data-v="temperature">Suhu (°C)</button><button type="button" aria-pressed="false" data-v="humidity">Kelembapan (%)</button></div>
+    <div id="seg-period" class="seg" role="group" aria-label="Filter periode waktu grafik"><button type="button" aria-pressed="false" data-v="live"><i class="ld" aria-hidden="true"></i>Langsung</button><button type="button" class="on" aria-pressed="true" data-v="harian">Harian</button><button type="button" aria-pressed="false" data-v="bulanan">Bulanan</button><button type="button" aria-pressed="false" data-v="tahunan">Tahunan</button></div>
+    <div id="seg-metric" class="seg teal multi" role="group" aria-label="Pilih parameter grafik (bisa dipilih beberapa)"><button type="button" class="on" aria-pressed="true" data-v="air_quality">Kualitas Udara</button><button type="button" aria-pressed="false" data-v="gas_value">Kadar Gas</button><button type="button" class="on" aria-pressed="true" data-v="temperature">Suhu (°C)</button><button type="button" class="on" aria-pressed="true" data-v="humidity">Kelembapan (%)</button></div>
   </div>
 
   <div class="chart-head reveal"><div><p id="ch-title" class="ct">Indeks Kualitas Udara Kota Samarinda (IKU / ISPU)</p><p id="ch-sub" class="sm muted"></p></div><div id="ch-readout" class="readout-pill mono" aria-live="off"></div></div>
-  <div id="chart-box" class="chart-box reveal"><div id="chart"></div><div class="skeleton" aria-hidden="true"></div><p id="chart-err" class="notice sm" hidden>Gagal memuat data grafik dari API. Mencoba lagi pada pembaruan berikutnya.</p></div>
+  <div id="chart-box" class="chart-box reveal"><div id="chart"></div><div class="skeleton" aria-hidden="true"></div><p id="chart-err" class="notice sm" hidden>Sambungan ke server terputus — mencoba lagi otomatis setiap beberapa detik.</p></div>
+  <div class="legend reveal" id="chart-legend" aria-hidden="true"></div>
 
   <div class="strip s4 reveal">
     <div><p class="mono sm muted">Rata-Rata Periode</p><p class="kv mono"><span id="cs-avg">0</span> <small class="cs-u"></small></p></div>

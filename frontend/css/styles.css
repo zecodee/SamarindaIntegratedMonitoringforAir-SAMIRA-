@@ -185,3 +185,43 @@ td{padding:12px 16px;font-size:13px;border-bottom:1px solid rgba(18,59,54,.08);b
 .seg .ld{display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:#d9584a;box-shadow:0 0 0 0 rgba(217,88,74,.6);animation:ldp 1.8s infinite}
 @keyframes ldp{0%{box-shadow:0 0 0 0 rgba(217,88,74,.55)}70%,100%{box-shadow:0 0 0 7px rgba(217,88,74,0)}}
 .c-now{font-weight:600;fill:var(--forest)}
+
+/* ===== GRAFIK MULTI-SERI v4 ===== */
+/* tombol metrik multi-pilih: aktif = teal, non-aktif tetap terlihat jelas */
+.seg.multi>button{cursor:pointer}
+.seg.multi>button:not(.on){background:transparent}
+.seg.multi>button:not(.on):hover{border-color:rgba(62,142,126,.5)}
+/* legenda di bawah chart */
+.legend{display:flex;flex-wrap:wrap;gap:10px 18px;justify-content:center;margin:-12px 0 24px}
+.legend .lg{display:inline-flex;align-items:center;gap:7px;font:600 12px var(--mono);color:var(--forest)}
+.legend .lg i{width:12px;height:12px;border-radius:3px;box-shadow:0 0 0 2px rgba(255,255,255,.7) inset}
+.legend .lg small{font-weight:500;color:var(--mut)}
+/* label sumbu kanan */
+.c-tick-r{fill:rgba(46,110,142,.75)}
+/* titik terakhir tiap seri: denyut halus */
+.c-pulse{animation:cpulse 2s ease-out infinite}
+@keyframes cpulse{0%{r:4px;opacity:.5}100%{r:14px;opacity:0}}
+@media(max-width:560px){.legend{gap:8px 12px}.legend .lg{font-size:11px}}
+/* tombol multi-aktif: latar teal terang + teks putih + titik indikator */
+.seg.multi>button.on{color:var(--wh);background:var(--teal);box-shadow:inset 0 0 0 1px rgba(18,59,54,.25)}
+.seg.multi>button.on::after{content:'';display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--wh);opacity:.8;margin-left:7px;vertical-align:2px}
+.seg.multi>button:not(.on){opacity:.85}
+/* chart-head: judul & subjudul tidak dempet dengan pill readout */
+.chart-head{gap:14px;flex-wrap:wrap;align-items:flex-start}
+.chart-head .ct{max-width:min(560px,72vw)}
+
+/* ===== v5: chart lebih CLEAN & mudah dipahami ===== */
+/* garis seri lebih tegas & smooth */
+.c-line{stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+/* band min-maks & area lebih transparan (tidak menghitam) */
+.c-band{opacity:.16}
+/* grid & garis vertikal live: titik halus */
+.c-grid{stroke:rgba(18,59,54,.12);stroke-dasharray:1 5;stroke-linecap:round;stroke-width:1.4}
+/* hover dot tiap seri */
+.c-hdot{filter:drop-shadow(0 1px 2px rgba(18,59,54,.25))}
+/* label unit di atas sumbu kiri/kanan */
+.axis-cap{fill:rgba(18,59,54,.55);font:600 9.5px var(--mono);letter-spacing:.6px;text-transform:uppercase}
+/* label nilai di ujung garis seri */
+.c-end{font:700 11px var(--mono);paint-order:stroke;stroke:rgba(255,255,255,.95);stroke-width:3.5px;stroke-linejoin:round}
+/* layar sempit: label sumbu kanan tetap muat */
+@media(max-width:560px){.c-tick-r{font:9.5px var(--mono)}.c-end{font-size:10px}}
