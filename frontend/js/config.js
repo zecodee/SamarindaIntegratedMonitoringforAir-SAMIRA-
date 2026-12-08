@@ -8,7 +8,7 @@ window.SAMIRA_CONFIG = {
      Contoh produksi (Cloudflare Tunnel): "https://samira-api.domainanda.com/api"
      Contoh lokal (hanya untuk uji di komputer sendiri): "http://127.0.0.1:8000/api"
      Catatan: situs di Vercel (HTTPS) hanya bisa memanggil API ber-HTTPS. */
-  API_BASE_URL: "https://gorgeous-ratios-henderson-result.trycloudflare.com/api",
+  API_BASE_URL: "https://thesis-gen-grocery-port.trycloudflare.com/api",
 
   /* GOOGLE MAPS: isi kunci API (Maps JavaScript API) di sini. Kosong = otomatis memakai peta OpenStreetMap.
      Batasi kunci di Google Cloud Console: HTTP referrers (localhost, IP lokal, domain Vercel) agar tidak disalahgunakan.
