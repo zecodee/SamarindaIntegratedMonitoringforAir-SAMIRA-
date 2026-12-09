@@ -14,16 +14,25 @@ function resolveBase() {
 }
 export const BASE = resolveBase();
 
-async function get(path, params) {
-  const url = new URL(BASE + path);
-  if (params) for (const k in params) if (params[k] !== undefined && params[k] !== null && params[k] !== '') url.searchParams.set(k, params[k]);
+/* Satu kali percobaan ulang untuk gangguan jaringan/timeout/5xx (GET aman diulang). Error 4xx tidak diulang. */
+async function once(url) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), CFG.REQUEST_TIMEOUT_MS);
   try {
     const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: ctl.signal, cache: 'no-store' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
+    if (!res.ok) { const e = new Error('HTTP ' + res.status); e.status = res.status; throw e; }
     return await res.json();
   } finally { clearTimeout(timer); }
+}
+async function get(path, params) {
+  const url = new URL(BASE + path);
+  if (params) for (const k in params) if (params[k] !== undefined && params[k] !== null && params[k] !== '') url.searchParams.set(k, params[k]);
+  try { return await once(url); }
+  catch (e) {
+    if (e.status && e.status < 500) throw e;
+    await new Promise((r) => setTimeout(r, 600));
+    return once(url);
+  }
 }
 
 const reading = (r, dev) => r && ({
