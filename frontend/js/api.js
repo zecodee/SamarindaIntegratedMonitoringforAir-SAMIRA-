@@ -1,47 +1,29 @@
 import { num, parseTs, todayWITA, addDays } from './util.js';
 
 const CFG = window.SAMIRA_CONFIG;
-/* Alamat API: config.js SELALU dipakai. Satu-satunya pengecualian: ?api=https://alamat/api pada URL halaman (hanya untuk kunjungan itu, tidak disimpan).
-   Alamat lama yang dulu tersimpan di localStorage dibersihkan, supaya tidak mengalahkan config.js lagi. */
+/* Prioritas alamat API: ?api=... (disimpan) > localStorage > config.js */
 function resolveBase() {
   let b = CFG.API_BASE_URL;
-  try { localStorage.removeItem('samira_api'); } catch { /* storage dapat diblokir */ }
-  try { const q = new URLSearchParams(location.search).get('api'); if (q && q !== 'reset') b = q; } catch { /* abaikan */ }
-  b = String(b || '').trim().replace(/\/+$/, '');
-  /* Jika hanya domain tanpa path (mis. https://xxx.trycloudflare.com), tambahkan /api otomatis. */
-  try { if (new URL(b).pathname === '/') b += '/api'; } catch { /* URL tidak valid -> ditampilkan sebagai error di layar */ }
-  return b;
+  try {
+    const q = new URLSearchParams(location.search).get('api');
+    if (q) localStorage.setItem('samira_api', q);
+    if (q === 'reset') localStorage.removeItem('samira_api');
+    b = localStorage.getItem('samira_api') || b;
+  } catch { /* storage dapat diblokir */ }
+  return String(b).trim().replace(/\/+$/, '');
 }
 export const BASE = resolveBase();
 
-/* Satu kali percobaan ulang untuk gangguan jaringan/timeout/5xx (GET aman diulang). Error 4xx tidak diulang. */
-async function once(url) {
+async function get(path, params) {
+  const url = new URL(BASE + path);
+  if (params) for (const k in params) if (params[k] !== undefined && params[k] !== null && params[k] !== '') url.searchParams.set(k, params[k]);
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), CFG.REQUEST_TIMEOUT_MS);
   try {
     const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: ctl.signal, cache: 'no-store' });
-    if (!res.ok) { const e = new Error('HTTP ' + res.status); e.status = res.status; throw e; }
+    if (!res.ok) throw new Error('HTTP ' + res.status);
     return await res.json();
   } finally { clearTimeout(timer); }
-}
-/* Batasi permintaan bersamaan (maks 3). Server PHP bawaan (php artisan serve) memproses satu permintaan sekali waktu;
-   puluhan permintaan sekaligus membuat antrean, timeout, lalu dibatalkan browser ("context canceled" di cloudflared). */
-const MAX_PARALLEL = 3; let active = 0; const waiters = [];
-const acquire = () => (active < MAX_PARALLEL ? (active++, Promise.resolve()) : new Promise((r) => waiters.push(r)));
-const release = () => { const n = waiters.shift(); if (n) n(); else active--; };
-async function get(path, params) {
-  await acquire();
-  try { return await getNow(path, params); } finally { release(); }
-}
-async function getNow(path, params) {
-  const url = new URL(BASE + path);
-  if (params) for (const k in params) if (params[k] !== undefined && params[k] !== null && params[k] !== '') url.searchParams.set(k, params[k]);
-  try { return await once(url); }
-  catch (e) {
-    if (e.status && e.status < 500) throw e;
-    await new Promise((r) => setTimeout(r, 600));
-    return once(url);
-  }
 }
 
 const reading = (r, dev) => r && ({
