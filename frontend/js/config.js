@@ -5,7 +5,7 @@ window.SAMIRA_CONFIG = {
   /* >>> GANTI DI SINI <<< */
   API_BASE_URL: "https://thesis-gen-grocery-port.trycloudflare.com/api",
   /* GOOGLE MAPS: isi kunci API (Maps JavaScript API) di sini. Kosong = otomatis memakai peta OpenStreetMap.*/
-  GOOGLE_MAPS_API_KEY: "",
+  GOOGLE_MAPS_API_KEY: "AIzaSyCuyHD70_8_PriaW6Z98CMT2ObY1UAFngg",
   GOOGLE_MAP_ID: "DEMO_MAP_ID",
 
   DEVICE_PHOTOS: [
