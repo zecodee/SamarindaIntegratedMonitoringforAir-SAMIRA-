@@ -8,11 +8,54 @@ const pin = (s, r, online) => {
 };
 const popup = (s, r, online) => `<div class="pop"><p class="mono teal">${esc(s.device_code)} · <span class="${online ? 'ok' : 'bad'}">${online ? 'ONLINE' : 'OFFLINE'}</span></p><p class="pt">${esc(s.location_name || s.device_name)}</p>${s.address ? `<p class="pa">${esc(s.address)}</p>` : ''}${r ? `<div class="pg"><div><span>Gas</span><b>${nf(r.gas)}</b></div><div><span>Suhu</span><b>${nf(r.temp, 1)}°C</b></div><div><span>Lembap</span><b>${nf(r.hum, 0)}%</b></div></div><p class="mono pn">${classify(r.gas).symbol} ${classify(r.gas).key} · ${ago(r.at)}</p>` : '<p class="pa">Belum ada pembacaan.</p>'}</div>`;
 
+/* ---------- Pemuat Leaflet tahan gagal (cdnjs → jsDelivr → unpkg) ---------- */
+const LEAFLET_JS = [
+  'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js',
+  'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js',
+  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
+];
+const LEAFLET_CSS = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';
+const loadScript = (src) => new Promise((res, rej) => {
+  const s = document.createElement('script'); s.src = src; s.async = true;
+  s.onload = res; s.onerror = () => rej(new Error('gagal memuat ' + src)); document.head.appendChild(s);
+});
+async function ensureLeaflet() {
+  if (window.L?.map) return;
+  let lastErr;
+  for (const u of LEAFLET_JS) {
+    try {
+      await loadScript(u);
+      if (window.L?.map) {
+        const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = LEAFLET_CSS; document.head.appendChild(l); /* CSS cadangan, ikut dimuat bila CDN utama bermasalah */
+        return;
+      }
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error('Leaflet tidak tersedia');
+}
+
+/* Penyedia ubin peta: OpenStreetMap, otomatis pindah ke cadangan bila ubin terus gagal dimuat. */
+const TILES = [
+  { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', opt: { attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 } },
+  { url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', opt: { attribution: '&copy; OpenStreetMap contributors &copy; CARTO', maxZoom: 19, subdomains: 'abcd' } },
+];
+
 function leafletMap(el) {
-  if (!window.L) { el.innerHTML = '<p class="map-fail">Peta tidak dapat dimuat (Leaflet). Periksa koneksi internet.</p>'; return { sync() {}, focus() {} }; }
   const map = L.map(el, { center: CENTER, zoom: 14, scrollWheelZoom: false });
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 }).addTo(map);
-  const markers = new Map(); let fitted = false;
+  let ti = 0, layer = null, bad = 0, good = 0;
+  const addTiles = () => {
+    if (layer) map.removeLayer(layer);
+    layer = L.tileLayer(TILES[ti].url, TILES[ti].opt).addTo(map);
+    layer.on('tileload', () => { good++; });
+    layer.on('tileerror', () => { if (++bad >= 6 && !good && ti < TILES.length - 1) { ti++; bad = 0; addTiles(); } });
+  };
+  addTiles();
+  const markers = new Map(); let fitted = false, touched = false, pts = null;
+  el.addEventListener('pointerdown', () => { touched = true; }, { passive: true });
+  const fit = () => { if (!pts) return; pts.length > 1 ? map.fitBounds(L.latLngBounds(pts), { padding: [48, 48], maxZoom: 15 }) : map.setView(pts[0], 15); };
+  /* Kontainer peta sering berukuran 0 saat dibuat (animasi reveal / font belum siap) — hitung ulang saat ukuran berubah. */
+  if (window.ResizeObserver) new ResizeObserver(() => { map.invalidateSize(); if (!touched) fit(); }).observe(el);
+  setTimeout(() => map.invalidateSize(), 400); setTimeout(() => map.invalidateSize(), 1800);
   return {
     /* Marker dibuat sekali; selanjutnya hanya teks & warna yang diperbarui (tanpa menggambar ulang). */
     sync(stations, latest) {
@@ -34,72 +77,31 @@ function leafletMap(el) {
         }
       }
       for (const [k, m] of markers) if (!seen.has(k)) { m.mk.remove(); markers.delete(k); }
-      if (!fitted && markers.size) { fitted = true; const pts = [...markers.values()].map((m) => m.mk.getLatLng()); pts.length > 1 ? map.fitBounds(L.latLngBounds(pts), { padding: [48, 48], maxZoom: 15 }) : map.setView(pts[0], 15); }
+      if (!fitted && markers.size) { fitted = true; pts = [...markers.values()].map((m) => m.mk.getLatLng()); fit(); }
     },
     focus(code) { const m = markers.get(code); if (m) { map.flyTo(m.mk.getLatLng(), Math.max(map.getZoom(), 15), { duration: 0.8 }); m.mk.openPopup(); } },
     refresh() { map.invalidateSize(); },
   };
 }
 
-/* ---------- Google Maps (utama) dengan cadangan OpenStreetMap ---------- */
-const CFG = window.SAMIRA_CONFIG || {};
-let gmLoading;
-const loadGoogle = (key) => gmLoading || (gmLoading = new Promise((res, rej) => {
-  if (window.google?.maps?.importLibrary) return res();
-  window.__gmReady = res; window.gm_authFailure = () => rej(new Error('auth'));
-  const s = document.createElement('script');
-  s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly&loading=async&language=id&region=ID&callback=__gmReady`;
-  s.async = true; s.onerror = () => rej(new Error('load')); document.head.appendChild(s);
-  setTimeout(() => rej(new Error('timeout')), 12000);
-}));
-
+/* ---------- Peta: OpenStreetMap (Leaflet), tanpa API key ----------
+   Tidak pernah melempar error ke pemanggil: bila peta gagal, bagian lain halaman (data, grafik) tetap berjalan
+   dan alasan kegagalan ditulis di kotak peta + console. */
 export function initMap(el) {
-  const key = CFG.GOOGLE_MAPS_API_KEY;
-  if (!key) return leafletMap(el);
-  let impl = null, last = null, failed = false;
-  const fallback = () => { if (failed) return; failed = true; el.innerHTML = ''; el.className = (el.className || '').replace(/\bgm\b/, ''); impl = leafletMap(el); if (last) impl.sync(...last); console.warn('[SAMIRA] Google Maps gagal dimuat, memakai OpenStreetMap.'); };
-  window.gm_authFailure = fallback;
+  let impl = null, last = null;
   (async () => {
     try {
-      await loadGoogle(key);
-      const { Map: GMap, InfoWindow } = await google.maps.importLibrary('maps');
-      const { AdvancedMarkerElement } = await google.maps.importLibrary('marker');
-      if (failed) return;
-      const map = new GMap(el, { center: { lat: CENTER[0], lng: CENTER[1] }, zoom: 14, mapId: CFG.GOOGLE_MAP_ID || 'DEMO_MAP_ID', gestureHandling: 'cooperative', clickableIcons: false, disableDefaultUI: true, zoomControl: true, fullscreenControl: true, streetViewControl: false });
-      el.classList.add('gm');
-      const iw = new InfoWindow({ maxWidth: 280 }), markers = new Map(); let fitted = false, openKey = null;
-      const impl2 = {
-        sync(stations, latest) {
-          const seen = new Set();
-          for (const s of stations) {
-            const lat = +s.latitude, lng = +s.longitude; if (!isFinite(lat) || !isFinite(lng) || s.latitude == null) continue;
-            const r = latest[s.device_code], k = s.device_code; seen.add(k);
-            let m = markers.get(k);
-            if (!m) {
-              const box = document.createElement('div'); box.className = 'gm-pin'; box.innerHTML = pin(s, r, s.online);
-              const mk = new AdvancedMarkerElement({ map, position: { lat, lng }, content: box, title: s.device_code });
-              m = { mk, box, s, r, on: s.online };
-              mk.addListener('click', () => { openKey = k; iw.setContent(popup(m.s, m.r, m.on)); iw.open({ map, anchor: mk }); });
-              markers.set(k, m);
-            } else {
-              m.s = s; m.r = r; m.on = s.online;
-              const root = m.box.querySelector('.pin'), b = r ? classify(r.gas) : null;
-              root.style.setProperty('--pc', b ? b.accent : '#C4A68A'); root.classList.toggle('live', s.online); root.classList.toggle('off', !s.online);
-              const bub = root.querySelector('.bub'), t = r ? nf(r.gas) : '—'; if (bub.textContent !== t) bub.textContent = t;
-              if (openKey === k) iw.setContent(popup(m.s, m.r, m.on));
-            }
-          }
-          for (const [k, m] of markers) if (!seen.has(k)) { m.mk.map = null; markers.delete(k); }
-          if (!fitted && markers.size) {
-            fitted = true; const bd = new google.maps.LatLngBounds(); markers.forEach((m) => bd.extend(m.mk.position));
-            if (markers.size > 1) { map.fitBounds(bd, 56); google.maps.event.addListenerOnce(map, 'idle', () => { if (map.getZoom() > 15) map.setZoom(15); }); } else { map.setCenter(bd.getCenter()); map.setZoom(15); }
-          }
-        },
-        focus(code) { const m = markers.get(code); if (!m) return; map.panTo(m.mk.position); if ((map.getZoom() || 0) < 15) map.setZoom(15); openKey = code; iw.setContent(popup(m.s, m.r, m.on)); iw.open({ map, anchor: m.mk }); },
-        refresh() { google.maps.event.trigger(map, 'resize'); },
-      };
-      impl = impl2; if (last) impl.sync(...last);
-    } catch (e) { fallback(); }
+      await ensureLeaflet();
+      impl = leafletMap(el);
+      if (last) impl.sync(...last);
+    } catch (e) {
+      console.error('[SAMIRA] Peta gagal dimuat:', e);
+      el.innerHTML = `<p class="map-fail">Peta tidak dapat dimuat.<br><small>${esc(e?.message || String(e))}</small></p>`;
+    }
   })();
-  return { sync(...a) { last = a; impl?.sync(...a); }, focus(c) { impl?.focus(c); }, refresh() { impl?.refresh?.(); } };
+  return {
+    sync(...a) { last = a; try { impl?.sync(...a); } catch (e) { console.warn('[SAMIRA] sync peta:', e); } },
+    focus(c) { try { impl?.focus(c); } catch (e) { console.warn('[SAMIRA] fokus peta:', e); } },
+    refresh() { try { impl?.refresh?.(); } catch { /* abaikan */ } },
+  };
 }

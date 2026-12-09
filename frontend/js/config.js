@@ -2,11 +2,9 @@
    SAMIRA — KONFIGURASI FRONTEND
    ========================================================================== */
 window.SAMIRA_CONFIG = {
-  /* >>> GANTI DI SINI <<< */
+  /* >>> GANTI DI SINI <<< (alamat tunnel Cloudflare gratis berubah tiap di-restart; cukup ubah baris ini lalu deploy ulang) */
   API_BASE_URL: "https://authentication-relationships-potato-feof.trycloudflare.com/api",
-  /* GOOGLE MAPS: isi kunci API (Maps JavaScript API) di sini. Kosong = otomatis memakai peta OpenStreetMap.*/
-  GOOGLE_MAPS_API_KEY: "AIzaSyCuyHD70_8_PriaW6Z98CMT2ObY1UAFngg",
-  GOOGLE_MAP_ID: "DEMO_MAP_ID",
+  /* PETA: memakai OpenStreetMap (Leaflet) — tidak memerlukan API key. */
 
   DEVICE_PHOTOS: [
     { src: "assets/device/foto-1.jpg", title: "Tampak atas" },

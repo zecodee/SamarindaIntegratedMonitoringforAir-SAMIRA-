@@ -1,28 +1,51 @@
 import { num, parseTs, todayWITA, addDays } from './util.js';
 
 const CFG = window.SAMIRA_CONFIG;
-/* Prioritas alamat API: ?api=... (disimpan) > localStorage > config.js */
+/* Prioritas alamat API: ?api=... (disimpan di browser) > config.js.
+   Agar alamat tunnel lama tidak "menempel": override hanya berlaku selama API_BASE_URL di config.js belum diganti.
+   Begitu config.js diubah (mis. tunnel baru), override lama otomatis dibuang. Buka ?api=reset untuk menghapusnya manual. */
+const KEY = 'samira_api';
+function normalize(u) {
+  let s = String(u || '').trim().replace(/\/+$/, '');
+  if (!s) return '';
+  if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
+  try { const x = new URL(s); if (x.pathname === '/' || x.pathname === '') s = x.origin + '/api'; } catch { return ''; }
+  return s;
+}
 function resolveBase() {
-  let b = CFG.API_BASE_URL;
+  const cfgUrl = normalize(CFG.API_BASE_URL);
+  let b = cfgUrl;
+  const q = new URLSearchParams(location.search).get('api'), qn = q && q !== 'reset' ? normalize(q) : '';
   try {
-    const q = new URLSearchParams(location.search).get('api');
-    if (q) localStorage.setItem('samira_api', q);
-    if (q === 'reset') localStorage.removeItem('samira_api');
-    b = localStorage.getItem('samira_api') || b;
-  } catch { /* storage dapat diblokir */ }
-  return String(b).trim().replace(/\/+$/, '');
+    if (q === 'reset') localStorage.removeItem(KEY);
+    else if (qn) localStorage.setItem(KEY, JSON.stringify({ api: qn, cfg: cfgUrl }));
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      let o = null; try { o = JSON.parse(raw); } catch { /* format lama */ }
+      if (o && o.api && o.cfg === cfgUrl) b = o.api; else localStorage.removeItem(KEY);
+    }
+  } catch { if (qn) b = qn; /* storage diblokir: ?api= tetap berlaku untuk halaman ini */ }
+  return b;
 }
 export const BASE = resolveBase();
 
+/* PERBAIKAN: tanpa cache:'no-store' (opsi itu membuat browser menambah header Cache-Control/Pragma,
+   yang memicu preflight CORS ke tunnel). Pesan error dibuat jelas agar mudah didiagnosis. */
 async function get(path, params) {
   const url = new URL(BASE + path);
   if (params) for (const k in params) if (params[k] !== undefined && params[k] !== null && params[k] !== '') url.searchParams.set(k, params[k]);
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), CFG.REQUEST_TIMEOUT_MS);
   try {
-    const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: ctl.signal, cache: 'no-store' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    return await res.json();
+    const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: ctl.signal });
+    if (!res.ok) throw new Error('HTTP ' + res.status + ' dari ' + url.pathname);
+    const text = await res.text();
+    try { return JSON.parse(text); }
+    catch { throw new Error('Respons bukan JSON (tunnel mati / alamat salah): ' + text.slice(0, 60).replace(/\s+/g, ' ')); }
+  } catch (e) {
+    if (e.name === 'AbortError') throw new Error('Timeout > ' + CFG.REQUEST_TIMEOUT_MS + ' ms ke ' + BASE);
+    if (e instanceof TypeError) throw new Error('Gagal terhubung ke ' + BASE + ' (jaringan diblokir / CORS / tunnel mati)');
+    throw e;
   } finally { clearTimeout(timer); }
 }
 

@@ -9,6 +9,8 @@ import { initChrome, initContent, slider } from './sections.js';
 
 const CFG = window.SAMIRA_CONFIG;
 const S = { stations: [], locs: [], status: [], latest: {}, history: [], period: 'live', metric: 'air_quality', points: [], vw: { live: true }, cmp: 'gas', days: 7, liveN: 0, filter: 'all', search: '', ready: false, rows: 0 };
+/* Satu komponen yang error tidak boleh menjatuhkan komponen lain (peta, grafik, tabel, dst). */
+const guard = (name, fn) => { try { return fn(); } catch (e) { console.error('[SAMIRA] ' + name + ':', e); } };
 let hero, map, chart, bars, cmpReq = 0, lastOk = 0, fails = 0, busy = false, lastSig = '', lastSsig = '', lastLoc = 0, chartReq = 0, lastErr = '';
 
 /* ---------- Gabungkan status perangkat + lokasi (koordinat) ---------- */
@@ -34,7 +36,10 @@ function paintConn() {
   const ok = lastOk && !fails && Date.now() - lastOk < CFG.POLL_MS * 3 + CFG.REQUEST_TIMEOUT_MS;
   c.dataset.state = ok ? 'ok' : 'wait';
   t.textContent = ok ? `Live · diperbarui ${ago(new Date(lastOk))}` : 'Menghubungkan ke server…';
-  c.title = '';
+  c.title = ok ? '' : (lastErr || '');
+  /* Setelah 3 kali gagal beruntun, tampilkan alamat API yang dipakai + alasan (memakai blok .notice bawaan). */
+  const help = $('#api-help');
+  if (help) { const bad = !ok && fails >= 3; help.hidden = !bad; if (bad) help.innerHTML = `Tidak dapat mengambil data dari <code>${esc(BASE)}</code>. ${esc(lastErr)} — pastikan tunnel/backend aktif, atau ubah <code>API_BASE_URL</code> di <code>js/config.js</code>.`; }
 }
 
 /* ---------- Stasiun (chip live di samping peta) ---------- */
@@ -196,9 +201,9 @@ async function loadCmp(reset) {
 
 /* ---------- Siklus pengambilan data ---------- */
 function render() {
-  const ag = aggregate(); hero.update(ag); window.__aq = ag; document.dispatchEvent(new CustomEvent('samira:aq', { detail: ag })); map.sync(S.stations, S.latest); renderStations(); renderHistory();
+  const ag = aggregate(); hero.update(ag); window.__aq = ag; document.dispatchEvent(new CustomEvent('samira:aq', { detail: ag })); guard('peta', () => map.sync(S.stations, S.latest)); guard('stasiun', renderStations); guard('riwayat', renderHistory);
   const sig = S.stations.map((s) => s.device_code).join('|'), sel = $('#hist-filter');
-  if (sel.dataset.sig !== sig) { sel.dataset.sig = sig; sel.innerHTML = `<option value="all">Semua Perangkat (${S.stations.length})</option>` + S.stations.map((s) => `<option value="${esc(s.device_code)}">${esc(s.device_code)} · ${esc(s.device_name)}</option>`).join(''); sel.value = S.filter; }
+  if (sel && sel.dataset.sig !== sig) { sel.dataset.sig = sig; sel.innerHTML = `<option value="all">Semua Perangkat (${S.stations.length})</option>` + S.stations.map((s) => `<option value="${esc(s.device_code)}">${esc(s.device_code)} · ${esc(s.device_name)}</option>`).join(''); sel.value = S.filter; }
 }
 async function refreshData() {
   const devs = S.status.filter((d) => d.last), today = todayWITA();
@@ -207,7 +212,7 @@ async function refreshData() {
     api.history(S.filter === 'all' ? undefined : S.filter, 30).catch(() => S.history),
     api.summary().catch(() => null), api.summary(today, today).catch(() => null)]);
   S.latest = {}; lat.forEach((r) => r && (S.latest[r.device_code] = r)); S.history = hist;
-  collect(); render(); renderSummary(all, td); loadChart(false); loadCmp(false);
+  guard('collect', collect); guard('render', render); guard('ringkasan', () => renderSummary(all, td)); guard('grafik', () => loadChart(false)); guard('perbandingan', () => loadCmp(false));
 }
 async function tick() {
   if (busy) return; busy = true;
@@ -219,14 +224,18 @@ async function tick() {
     const sig = lt ? `${lt.device_code}|${lt.at?.getTime()}|${lt.gas}` : 'none', ss = status.map((s) => s.device_code + s.status).join(',');
     if (!S.ready || sig !== lastSig) { lastSig = sig; await refreshData(); } else if (ss !== lastSsig) render();
     lastSsig = ss; S.ready = true; lastOk = Date.now(); fails = 0; lastErr = '';
-  } catch (e) { fails++; lastErr = e?.message || String(e); } finally { busy = false; paintConn(); setTimeout(tick, document.hidden ? CFG.POLL_HIDDEN_MS : Math.min(CFG.POLL_MS * 2 ** Math.min(fails, 3), 30000)); }
+  } catch (e) { fails++; lastErr = e?.message || String(e); console.warn('[SAMIRA] API gagal:', lastErr); } finally { busy = false; paintConn(); setTimeout(tick, document.hidden ? CFG.POLL_HIDDEN_MS : Math.min(CFG.POLL_MS * 2 ** Math.min(fails, 3), 30000)); }
 }
 
 /* ---------- Mulai ---------- */
-import('./culture.js'); initChrome(); initContent(); hero = initHero(); map = initMap($('#map')); initKpis(); initChartUi(); initCmpUi();
+import('./culture.js').catch((e) => console.error('[SAMIRA] culture:', e));
+guard('chrome', initChrome); guard('konten', initContent);
+hero = guard('hero', initHero) || { update() {} };
+map = guard('peta', () => initMap($('#map'))) || { sync() {}, focus() {}, refresh() {} };
+guard('kpi', initKpis); guard('grafik-ui', initChartUi); guard('perbandingan-ui', initCmpUi);
 $('#hist-filter').addEventListener('change', async (e) => { S.filter = e.target.value; try { S.history = await api.history(S.filter === 'all' ? undefined : S.filter, 30); } catch {} rowEls.forEach((el) => el.remove()); rowEls.clear(); S.rows = 0; renderHistory(); });
 $('#hist-search').addEventListener('input', (e) => { S.search = e.target.value; renderHistory(); });
-$('#api-url').textContent = BASE;
+{ const u = $('#api-url'); if (u) u.textContent = BASE; }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 addEventListener('online', tick);
 setInterval(() => { paintConn(); stationEls.forEach((e) => { if (e.r) $('small.mono', e.el).textContent = `${e.s.device_code} · ${e.s.online ? 'online' : 'offline'} · ${ago(e.r.at)}`; }); }, 1000);
