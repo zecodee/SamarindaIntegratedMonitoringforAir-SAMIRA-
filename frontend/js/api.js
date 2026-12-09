@@ -52,31 +52,24 @@ export const api = {
     const j = await get('/sensor-data/history', { device_code: dev.device_code, per_page: 1 });
     return j.data?.[0] ? reading(j.data[0], dev) : null;
   },
-  /* history(): per_page backend dibatasi max 100 → ambil beberapa halaman bila perlu. */
   async history(deviceCode, perPage) {
-    const first = await get('/sensor-data/history', { device_code: deviceCode, per_page: Math.min(perPage, 100) });
-    const rows = (first.data || []).map((r) => reading(r));
-    const last = first.pagination?.last_page ?? 1;
-    for (let p = 2; p <= last && rows.length < perPage; p++) {
-      const nx = await get('/sensor-data/history', { device_code: deviceCode, per_page: 100, page: p });
-      const more = (nx.data || []).map((r) => reading(r));
-      if (!more.length) break;
-      rows.push(...more);
-    }
-    return rows;
+    const j = await get('/sensor-data/history', { device_code: deviceCode, per_page: perPage });
+    return (j.data || []).map((r) => reading(r));
   },
   async summary(start, end) {
     const j = await get('/sensor-data/summary', { start_date: start, end_date: end });
     const d = j.data || {};
     return Object.fromEntries(Object.entries(d).map(([k, v]) => [k, num(v)]));
   },
-  /* Rentang tanggal mengikuti aturan backend: 1 hari = data mentah, 2–31 hari = per jam, >31 = per hari. */
-  range(period) {
+  /* Rentang kalender saat ini (WITA): hari ini, bulan ini (tgl 1 s.d. hari ini), tahun ini (1 Jan s.d. hari ini), atau N hari terakhir.
+     Aturan backend: 1 hari = data mentah, 2–31 hari = per jam, >31 = per hari. Pengelompokan akhir dilakukan di chart.js. */
+  range(period, days) {
     const end = todayWITA();
-    return { start: period === 'harian' ? end : addDays(end, period === 'bulanan' ? -30 : -365), end };
+    if (period === 'days') return { start: addDays(end, -(days - 1)), end };
+    return { start: period === 'harian' ? end : period === 'bulanan' ? end.slice(0, 8) + '01' : end.slice(0, 4) + '-01-01', end };
   },
-  async chart(period) {
-    const { start, end } = api.range(period);
+  async chart(period, days) {
+    const { start, end } = api.range(period, days);
     const j = await get('/sensor-data/chart', { start_date: start, end_date: end });
     return (j.data || []).map((r) => ({
       t: parseTs(r.period),

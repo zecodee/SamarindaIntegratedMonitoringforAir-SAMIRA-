@@ -88,3 +88,13 @@ export function svgEl(tag, attrs = {}, parent) {
   if (parent) parent.appendChild(e);
   return e;
 }
+
+/* Format tanggal panjang untuk judul grafik. */
+const fLD = new Intl.DateTimeFormat('id-ID', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const fWD = new Intl.DateTimeFormat('id-ID', { timeZone: TZ, weekday: 'short' });
+const fMY = new Intl.DateTimeFormat('id-ID', { timeZone: TZ, month: 'long', year: 'numeric' });
+const fMS = new Intl.DateTimeFormat('id-ID', { timeZone: TZ, month: 'short' });
+export const fmtLongDate = (d) => fLD.format(d);
+export const fmtWeekday = (d) => fWD.format(d).replace('.', '');
+export const fmtMonthYear = (d) => fMY.format(d);
+export const fmtMonthShort = (d) => fMS.format(d).replace('.', '');

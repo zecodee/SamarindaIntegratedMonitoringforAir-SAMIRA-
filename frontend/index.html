@@ -98,19 +98,33 @@
   </div>
 
   <div class="controls reveal">
-    <div id="seg-period" class="seg" role="group" aria-label="Filter periode waktu grafik"><button type="button" aria-pressed="false" data-v="live"><i class="ld" aria-hidden="true"></i>Langsung</button><button type="button" class="on" aria-pressed="true" data-v="harian">Harian</button><button type="button" aria-pressed="false" data-v="bulanan">Bulanan</button><button type="button" aria-pressed="false" data-v="tahunan">Tahunan</button></div>
-    <div id="seg-metric" class="seg teal multi" role="group" aria-label="Pilih parameter grafik (bisa dipilih beberapa)"><button type="button" class="on" aria-pressed="true" data-v="air_quality">Kualitas Udara</button><button type="button" aria-pressed="false" data-v="gas_value">Kadar Gas</button><button type="button" class="on" aria-pressed="true" data-v="temperature">Suhu (°C)</button><button type="button" class="on" aria-pressed="true" data-v="humidity">Kelembapan (%)</button></div>
+    <div id="seg-period" class="seg" role="group" aria-label="Filter periode waktu grafik"><button type="button" class="on" aria-pressed="true" data-v="live"><i class="ld" aria-hidden="true"></i>Langsung</button><button type="button" aria-pressed="false" data-v="harian">Harian</button><button type="button" aria-pressed="false" data-v="bulanan">Bulanan</button><button type="button" aria-pressed="false" data-v="tahunan">Tahunan</button></div>
+    <div id="seg-metric" class="seg teal" role="group" aria-label="Pilih parameter grafik"><button type="button" class="on" aria-pressed="true" data-v="air_quality">Kualitas Udara</button><button type="button" aria-pressed="false" data-v="gas_value">Kadar Gas</button><button type="button" aria-pressed="false" data-v="temperature">Suhu (°C)</button><button type="button" aria-pressed="false" data-v="humidity">Kelembapan (%)</button></div>
   </div>
 
-  <div class="chart-head reveal"><div><p id="ch-title" class="ct">Indeks Kualitas Udara Kota Samarinda (IKU / ISPU)</p><p id="ch-sub" class="sm muted"></p></div><div id="ch-readout" class="readout-pill mono" aria-live="off"></div></div>
-  <div id="chart-box" class="chart-box reveal"><div id="chart"></div><div class="skeleton" aria-hidden="true"></div><p id="chart-err" class="notice sm" hidden>Sambungan ke server terputus — mencoba lagi otomatis setiap beberapa detik.</p></div>
-  <div class="legend reveal" id="chart-legend" aria-hidden="true"></div>
+  <div class="chart-head reveal"><div><p id="ch-badge" class="ch-badge mono"><i class="ld" aria-hidden="true"></i>Langsung · 5 menit terakhir</p><p id="ch-title" class="ct">Indeks Kualitas Udara Kota Samarinda (IKU / ISPU)</p><p id="ch-sub" class="sm muted"></p></div><div id="ch-readout" class="readout-pill mono" aria-live="off"></div></div>
+  <div id="chart-box" class="chart-box reveal"><div id="chart"></div><div class="skeleton" aria-hidden="true"></div><p id="chart-err" class="notice sm" hidden>Gagal memuat data grafik dari API. Mencoba lagi pada pembaruan berikutnya.</p></div>
 
   <div class="strip s4 reveal">
     <div><p class="mono sm muted">Rata-Rata Periode</p><p class="kv mono"><span id="cs-avg">0</span> <small class="cs-u"></small></p></div>
     <div><p class="mono sm muted">Nilai Minimum</p><p class="kv mono teal"><span id="cs-min">0</span> <small class="cs-u"></small></p></div>
     <div><p class="mono sm muted">Nilai Maksimum</p><p class="kv mono"><span id="cs-max">0</span> <small class="cs-u"></small></p></div>
-    <div><p class="mono sm muted">Rentang Query Data</p><p id="cs-range" class="mono sm"><b>—</b></p></div>
+    <div><p class="mono sm muted">Cakupan Data</p><p id="cs-range" class="mono sm"><b>—</b></p></div>
+  </div>
+
+  <div class="cmp reveal">
+    <div class="head2"><div><h3>Perbandingan Rata-Rata Harian</h3><p id="cmp-sub" class="sm muted">Membandingkan rata-rata hasil pembacaan setiap hari.</p></div>
+      <div class="cmp-ctl">
+        <div id="seg-cmp" class="seg teal" role="group" aria-label="Pilih parameter perbandingan"><button type="button" class="on" aria-pressed="true" data-v="gas">MQ-135</button><button type="button" aria-pressed="false" data-v="temp">Suhu</button><button type="button" aria-pressed="false" data-v="hum">Kelembapan</button></div>
+      </div></div>
+    <div id="cmp-box" class="chart-box"><div id="cmp"></div><div class="skeleton" aria-hidden="true"></div><p id="cmp-err" class="notice sm" hidden>Gagal memuat data perbandingan dari API. Mencoba lagi pada pembaruan berikutnya.</p></div>
+    <p id="cmp-legend" class="cmp-legend sm"></p>
+    <div class="strip s4">
+      <div><p class="mono sm muted">Rata-Rata Periode</p><p id="cm-avg" class="kv mono">—</p></div>
+      <div><p class="mono sm muted">Hari Tertinggi</p><p id="cm-hi" class="kv mono">—</p><p id="cm-hi-d" class="mono sm muted">—</p></div>
+      <div><p class="mono sm muted">Hari Terendah</p><p id="cm-lo" class="kv mono teal">—</p><p id="cm-lo-d" class="mono sm muted">—</p></div>
+      <div><p class="mono sm muted">Hari Terdata</p><p id="cm-n" class="mono sm">—</p></div>
+    </div>
   </div>
 
   <div class="hist reveal">

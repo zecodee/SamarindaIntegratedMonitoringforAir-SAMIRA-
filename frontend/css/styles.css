@@ -186,42 +186,27 @@ td{padding:12px 16px;font-size:13px;border-bottom:1px solid rgba(18,59,54,.08);b
 @keyframes ldp{0%{box-shadow:0 0 0 0 rgba(217,88,74,.55)}70%,100%{box-shadow:0 0 0 7px rgba(217,88,74,0)}}
 .c-now{font-weight:600;fill:var(--forest)}
 
-/* ===== GRAFIK MULTI-SERI v4 ===== */
-/* tombol metrik multi-pilih: aktif = teal, non-aktif tetap terlihat jelas */
-.seg.multi>button{cursor:pointer}
-.seg.multi>button:not(.on){background:transparent}
-.seg.multi>button:not(.on):hover{border-color:rgba(62,142,126,.5)}
-/* legenda di bawah chart */
-.legend{display:flex;flex-wrap:wrap;gap:10px 18px;justify-content:center;margin:-12px 0 24px}
-.legend .lg{display:inline-flex;align-items:center;gap:7px;font:600 12px var(--mono);color:var(--forest)}
-.legend .lg i{width:12px;height:12px;border-radius:3px;box-shadow:0 0 0 2px rgba(255,255,255,.7) inset}
-.legend .lg small{font-weight:500;color:var(--mut)}
-/* label sumbu kanan */
-.c-tick-r{fill:rgba(46,110,142,.75)}
-/* titik terakhir tiap seri: denyut halus */
-.c-pulse{animation:cpulse 2s ease-out infinite}
-@keyframes cpulse{0%{r:4px;opacity:.5}100%{r:14px;opacity:0}}
-@media(max-width:560px){.legend{gap:8px 12px}.legend .lg{font-size:11px}}
-/* tombol multi-aktif: latar teal terang + teks putih + titik indikator */
-.seg.multi>button.on{color:var(--wh);background:var(--teal);box-shadow:inset 0 0 0 1px rgba(18,59,54,.25)}
-.seg.multi>button.on::after{content:'';display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--wh);opacity:.8;margin-left:7px;vertical-align:2px}
-.seg.multi>button:not(.on){opacity:.85}
-/* chart-head: judul & subjudul tidak dempet dengan pill readout */
-.chart-head{gap:14px;flex-wrap:wrap;align-items:flex-start}
-.chart-head .ct{max-width:min(560px,72vw)}
-
-/* ===== v5: chart lebih CLEAN & mudah dipahami ===== */
-/* garis seri lebih tegas & smooth */
-.c-line{stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
-/* band min-maks & area lebih transparan (tidak menghitam) */
-.c-band{opacity:.16}
-/* grid & garis vertikal live: titik halus */
-.c-grid{stroke:rgba(18,59,54,.12);stroke-dasharray:1 5;stroke-linecap:round;stroke-width:1.4}
-/* hover dot tiap seri */
-.c-hdot{filter:drop-shadow(0 1px 2px rgba(18,59,54,.25))}
-/* label unit di atas sumbu kiri/kanan */
-.axis-cap{fill:rgba(18,59,54,.55);font:600 9.5px var(--mono);letter-spacing:.6px;text-transform:uppercase}
-/* label nilai di ujung garis seri */
-.c-end{font:700 11px var(--mono);paint-order:stroke;stroke:rgba(255,255,255,.95);stroke-width:3.5px;stroke-linejoin:round}
-/* layar sempit: label sumbu kanan tetap muat */
-@media(max-width:560px){.c-tick-r{font:9.5px var(--mono)}.c-end{font-size:10px}}
+/* ===== Grafik: badge periode, penanda sekarang, titik data ===== */
+.ch-badge{display:inline-flex;align-items:center;gap:0;margin-bottom:8px;padding:4px 11px 4px 10px;border-radius:999px;font-size:11px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:var(--forest);background:rgba(62,142,126,.12);border:1px solid rgba(62,142,126,.28);animation:badgein .5s var(--ease)}
+.ch-badge .ld{display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:#d9584a;animation:ldp 1.8s infinite}
+@keyframes badgein{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.c-fut{fill:rgba(18,59,54,.045)}.c-nowl{stroke-width:1.5;stroke-dasharray:4 4}
+.c-pts{stroke-width:5.5;stroke-linecap:round;opacity:.9}
+/* ===== Perbandingan rata-rata harian ===== */
+.cmp{margin:8px 0 34px}.cmp-ctl{display:flex;gap:10px;flex-wrap:wrap}
+.cmp .chart-box{margin-bottom:10px}.cmp .chart-box{position:relative}
+.bar{transition:opacity .25s,filter .25s}.bar.dim{opacity:.38}.bar.hov{filter:saturate(1.15) brightness(1.04)}
+.bar.today{stroke:var(--forest);stroke-width:2;animation:todaybar 2.4s ease-in-out infinite}
+@keyframes todaybar{0%,100%{opacity:1}50%{opacity:.8}}
+.bar-v{fill:var(--forest);font:600 10.5px var(--mono);transition:opacity .25s}.bar-v.dim{opacity:.25}
+.bar-avg{stroke:var(--forest);stroke-width:1.4;stroke-dasharray:6 5;opacity:.55}.bar-avg-t{fill:var(--forest);font:600 10px var(--mono);opacity:.8}
+.bar-x.now,.bar-d.now{fill:var(--forest);font-weight:700}
+.bar-tip{position:absolute;left:0;top:0;z-index:3;display:grid;gap:3px;min-width:170px;max-width:240px;padding:10px 13px;border:1px solid var(--line);border-radius:12px;background:rgba(244,244,239,.96);box-shadow:0 10px 30px rgba(18,59,54,.14);font-size:12px;line-height:1.4;pointer-events:none;backdrop-filter:blur(6px);transition:transform .12s ease-out}
+.bar-tip[hidden]{display:none}.bar-tip b{font-size:12.5px}.bar-tip em{font-style:normal;font-size:11px;font-weight:600;color:var(--teal)}
+.bar-big{font-size:1.35rem;font-weight:700;line-height:1.2}.bar-big small{font-size:11px;font-weight:500;margin-left:5px;color:var(--mut)}
+.bar-tip .up{color:#B44D38}.bar-tip .dn{color:var(--teal)}
+.cmp-legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 18px;color:var(--mut)}
+.cmp-legend span{display:inline-flex;align-items:center;gap:6px}.cmp-legend i{width:10px;height:10px;border-radius:3px;background:var(--c)}.cmp-legend small{opacity:.75}
+.cmp .kv{font-size:1.5rem}.cmp .strip>div p.sm{margin-top:2px}
+@media(max-width:560px){.cmp-ctl{width:100%}.cmp-ctl .seg{flex:1}.cmp-ctl .seg>button{flex:1;padding:8px 8px}}
+.bar-v,.bar-avg-t{paint-order:stroke;stroke:var(--wh);stroke-width:4px;stroke-linejoin:round}
