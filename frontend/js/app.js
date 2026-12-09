@@ -31,13 +31,24 @@ function aggregate() {
 }
 
 /* ---------- Status koneksi ---------- */
+/* Terjemahan error teknis -> penyebab yang bisa ditindaklanjuti (ditampilkan di layar agar mudah didiagnosis). */
+function why(e) {
+  if (!e) return '';
+  if (/Failed to fetch|NetworkError|Load failed/i.test(e)) return 'alamat API tidak terjangkau / diblokir CORS';
+  if (/abort/i.test(e)) return 'server tidak merespons (timeout)';
+  if (/HTTP 530|HTTP 52\d|HTTP 502|HTTP 504/.test(e)) return 'tunnel/server mati (' + e + ')';
+  if (/HTTP 404/.test(e)) return 'alamat API salah, endpoint tidak ditemukan (404)';
+  if (/Invalid URL|URL/i.test(e)) return 'alamat API tidak valid';
+  return e;
+}
 function paintConn() {
   const c = $('#conn'), t = $('#conn-text');
-  /* "Live" selama koneksi terakhir berhasil dan belum gagal 2x berturut-turut; tidak lagi bergantung pada jeda backoff. */
+  /* "Live" selama koneksi terakhir berhasil dan belum gagal 2x berturut-turut. */
   const ok = !!lastOk && fails < 2;
   c.dataset.state = ok ? 'ok' : 'wait';
-  t.textContent = ok ? `Live · diperbarui ${ago(new Date(lastOk))}` : lastOk ? 'Koneksi terputus · mencoba lagi…' : 'Menghubungkan ke server…';
-  c.title = ok ? '' : lastErr;
+  t.textContent = ok ? `Live · diperbarui ${ago(new Date(lastOk))}` : `${lastOk ? 'Koneksi terputus' : 'Menghubungkan ke server'}${fails ? ' · ' + why(lastErr) : ''}…`;
+  c.title = ok ? '' : `API: ${BASE}\n${lastErr}`;
+  const help = $('#api-help'); if (help) help.hidden = ok || fails < 2;   // panel bantuan menampilkan alamat API yang sedang dipakai
 }
 
 /* ---------- Stasiun (chip live di samping peta) ---------- */
@@ -251,7 +262,7 @@ async function tick() {
 import('./culture.js'); initChrome(); initContent(); hero = initHero(); map = initMap($('#map')); initKpis(); initChartUi(); initCmpUi();
 $('#hist-filter').addEventListener('change', async (e) => { S.filter = e.target.value; try { S.history = await api.history(S.filter === 'all' ? undefined : S.filter, 30); } catch {} rowEls.forEach((el) => el.remove()); rowEls.clear(); S.rows = 0; renderHistory(); });
 $('#hist-search').addEventListener('input', (e) => { S.search = e.target.value; renderHistory(); });
-$('#api-url').textContent = BASE;
+$('#api-help').innerHTML = `<span>Alamat API yang sedang dipakai: <code id="api-url"></code></span><br><span>Ubah di <code>js/config.js</code> → <code>API_BASE_URL</code>, atau uji sementara dengan <code>?api=https://alamat-anda/api</code> pada URL.</span>`; $('#api-url').textContent = BASE;
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 addEventListener('online', tick);
 setInterval(() => { paintConn(); stationEls.forEach((e) => { if (e.r) $('small.mono', e.el).textContent = `${e.s.device_code} · ${e.s.online ? 'online' : 'offline'} · ${ago(e.r.at)}`; }); }, 1000);

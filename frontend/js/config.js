@@ -3,7 +3,8 @@
    ========================================================================== */
 window.SAMIRA_CONFIG = {
   /* >>> GANTI DI SINI <<< */
-  API_BASE_URL: "https://thesis-gen-grocery-port.trycloudflare.com/api",
+  API_BASE_URL: "https://authentication-relationships-potato-feof.trycloudflare.com/api",
+  /* Peta memakai OpenStreetMap (Leaflet) — tidak perlu API key. */
 
   DEVICE_PHOTOS: [
     { src: "assets/device/foto-1.jpg", title: "Tampak atas" },

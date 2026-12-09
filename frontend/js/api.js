@@ -1,16 +1,16 @@
 import { num, parseTs, todayWITA, addDays } from './util.js';
 
 const CFG = window.SAMIRA_CONFIG;
-/* Prioritas alamat API: ?api=... (disimpan) > localStorage > config.js */
+/* Alamat API: config.js SELALU dipakai. Satu-satunya pengecualian: ?api=https://alamat/api pada URL halaman (hanya untuk kunjungan itu, tidak disimpan).
+   Alamat lama yang dulu tersimpan di localStorage dibersihkan, supaya tidak mengalahkan config.js lagi. */
 function resolveBase() {
   let b = CFG.API_BASE_URL;
-  try {
-    const q = new URLSearchParams(location.search).get('api');
-    if (q) localStorage.setItem('samira_api', q);
-    if (q === 'reset') localStorage.removeItem('samira_api');
-    b = localStorage.getItem('samira_api') || b;
-  } catch { /* storage dapat diblokir */ }
-  return String(b).trim().replace(/\/+$/, '');
+  try { localStorage.removeItem('samira_api'); } catch { /* storage dapat diblokir */ }
+  try { const q = new URLSearchParams(location.search).get('api'); if (q && q !== 'reset') b = q; } catch { /* abaikan */ }
+  b = String(b || '').trim().replace(/\/+$/, '');
+  /* Jika hanya domain tanpa path (mis. https://xxx.trycloudflare.com), tambahkan /api otomatis. */
+  try { if (new URL(b).pathname === '/') b += '/api'; } catch { /* URL tidak valid -> ditampilkan sebagai error di layar */ }
+  return b;
 }
 export const BASE = resolveBase();
 
@@ -24,7 +24,16 @@ async function once(url) {
     return await res.json();
   } finally { clearTimeout(timer); }
 }
+/* Batasi permintaan bersamaan (maks 3). Server PHP bawaan (php artisan serve) memproses satu permintaan sekali waktu;
+   puluhan permintaan sekaligus membuat antrean, timeout, lalu dibatalkan browser ("context canceled" di cloudflared). */
+const MAX_PARALLEL = 3; let active = 0; const waiters = [];
+const acquire = () => (active < MAX_PARALLEL ? (active++, Promise.resolve()) : new Promise((r) => waiters.push(r)));
+const release = () => { const n = waiters.shift(); if (n) n(); else active--; };
 async function get(path, params) {
+  await acquire();
+  try { return await getNow(path, params); } finally { release(); }
+}
+async function getNow(path, params) {
   const url = new URL(BASE + path);
   if (params) for (const k in params) if (params[k] !== undefined && params[k] !== null && params[k] !== '') url.searchParams.set(k, params[k]);
   try { return await once(url); }
