@@ -13,7 +13,7 @@
 
 /* header: bayangan + pita motif di bawah */
 .top{transition:box-shadow .3s,background .3s}.top.scrolled{box-shadow:0 8px 30px -14px rgba(18,59,54,.35)}
-.top::after{content:"";position:absolute;left:0;right:0;bottom:-9px;height:9px;background:var(--tumpal-forest) repeat-x 0 0/18px 9px;opacity:.9;pointer-events:none}
+.top::after{content: none !important;position:absolute;left:0;right:0;bottom:-9px;height:9px;background:var(--tumpal-forest) repeat-x 0 0/18px 9px;opacity:.9;pointer-events:none}
 #progress{z-index:2}
 
 /* pita motif sebagai pemisah antarsection */
