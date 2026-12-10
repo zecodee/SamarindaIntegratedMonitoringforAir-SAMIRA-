@@ -3,7 +3,7 @@
    ========================================================================== */
 window.SAMIRA_CONFIG = {
   /* >>> GANTI DI SINI <<< (alamat tunnel Cloudflare gratis berubah tiap di-restart; cukup ubah baris ini lalu deploy ulang) */
-  API_BASE_URL: "https://authentication-relationships-potato-feof.trycloudflare.com/api",
+  API_BASE_URL: "https://newly-reduce-axis-backing.trycloudflare.com/api",
   /* PETA: memakai OpenStreetMap (Leaflet) — tidak memerlukan API key. */
 
   DEVICE_PHOTOS: [
