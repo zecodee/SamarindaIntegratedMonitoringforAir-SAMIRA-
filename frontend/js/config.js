@@ -38,3 +38,12 @@ window.SAMIRA_CONFIG = {
 
   YOUTUBE_URL: "https://youtu.be/L-H234R3oGY"
 };
+
+/* Percepat koneksi pertama: buka koneksi (DNS + TLS) ke server API sejak halaman mulai dimuat. */
+(function () {
+  try {
+    var l = document.createElement('link');
+    l.rel = 'preconnect'; l.href = new URL(window.SAMIRA_CONFIG.API_BASE_URL).origin; l.crossOrigin = 'anonymous';
+    document.head.appendChild(l);
+  } catch (e) { /* abaikan */ }
+})();

@@ -31,15 +31,28 @@ function aggregate() {
 }
 
 /* ---------- Status koneksi ---------- */
+/* Mode developer: buka situs dengan ?debug=1 untuk melihat detail teknis (alamat API + penyebab gagal).
+   Pengunjung biasa TIDAK pernah melihat pesan teknis; detailnya hanya ditulis ke console. */
+const DEBUG = (() => {
+  try {
+    const q = new URLSearchParams(location.search).get('debug');
+    if (q === '1') sessionStorage.setItem('samira_debug', '1'); else if (q === '0') sessionStorage.removeItem('samira_debug');
+    return sessionStorage.getItem('samira_debug') === '1';
+  } catch { return false; }
+})();
+
 function paintConn() {
   const c = $('#conn'), t = $('#conn-text');
   const ok = lastOk && !fails && Date.now() - lastOk < CFG.POLL_MS * 3 + CFG.REQUEST_TIMEOUT_MS;
+  const down = !ok && fails >= 3;
   c.dataset.state = ok ? 'ok' : 'wait';
   t.textContent = ok ? `Live · diperbarui ${ago(new Date(lastOk))}` : 'Menghubungkan ke server…';
-  c.title = ok ? '' : (lastErr || '');
-  /* Setelah 3 kali gagal beruntun, tampilkan alamat API yang dipakai + alasan (memakai blok .notice bawaan). */
+  c.title = ok || !DEBUG ? '' : (lastErr || '');
   const help = $('#api-help');
-  if (help) { const bad = !ok && fails >= 3; help.hidden = !bad; if (bad) help.innerHTML = `Tidak dapat mengambil data dari <code>${esc(BASE)}</code>. ${esc(lastErr)} — pastikan tunnel/backend aktif, atau ubah <code>API_BASE_URL</code> di <code>js/config.js</code>.`; }
+  if (help) {
+    help.hidden = !(DEBUG && down);
+    if (DEBUG && down) help.innerHTML = `[Mode developer] Tidak dapat mengambil data dari <code>${esc(BASE)}</code>. ${esc(lastErr)} — pastikan tunnel/backend aktif, atau ubah <code>API_BASE_URL</code> di <code>js/config.js</code>.`;
+  }
 }
 
 /* ---------- Stasiun (chip live di samping peta) ---------- */
@@ -207,24 +220,30 @@ function render() {
 }
 async function refreshData() {
   const devs = S.status.filter((d) => d.last), today = todayWITA();
-  const [lat, hist, all, td] = await Promise.all([
-    Promise.all(devs.map((d) => api.latestOf(d).catch(() => S.latest[d.device_code] || null))),
-    api.history(S.filter === 'all' ? undefined : S.filter, 30).catch(() => S.history),
+  let histOk = true;
+  const [hist, all, td] = await Promise.all([
+    api.history(S.filter === 'all' ? undefined : S.filter, 30).catch(() => { histOk = false; return S.history; }),
     api.summary().catch(() => null), api.summary(today, today).catch(() => null)]);
+  /* Riwayat sudah urut terbaru-dulu & memuat semua perangkat: ambil pembacaan terbaru tiap perangkat dari situ
+     (tanpa 1 permintaan per perangkat). Hanya perangkat yang tidak muncul di riwayat yang diminta terpisah. */
+  const newest = {};
+  if (histOk && S.filter === 'all') for (const r of hist) if (r && !newest[r.device_code]) newest[r.device_code] = r;
+  const lat = await Promise.all(devs.map((d) => newest[d.device_code] || api.latestOf(d).catch(() => S.latest[d.device_code] || null)));
   S.latest = {}; lat.forEach((r) => r && (S.latest[r.device_code] = r)); S.history = hist;
   guard('collect', collect); guard('render', render); guard('ringkasan', () => renderSummary(all, td)); guard('grafik', () => loadChart(false)); guard('perbandingan', () => loadCmp(false));
 }
 async function tick() {
   if (busy) return; busy = true;
   try {
-    const [status, lt] = await Promise.all([api.status(), api.latest()]);
+    const needLoc = !S.ready || Date.now() - lastLoc > 60000;
+    const [status, lt, locs] = await Promise.all([api.status(), api.latest(), needLoc ? api.locations().catch(() => S.locs) : S.locs]);
     S.status = status;
-    if (!S.ready || Date.now() - lastLoc > 60000) { S.locs = await api.locations().catch(() => S.locs); lastLoc = Date.now(); }
+    if (needLoc) { S.locs = locs; lastLoc = Date.now(); }
     mergeStations();
     const sig = lt ? `${lt.device_code}|${lt.at?.getTime()}|${lt.gas}` : 'none', ss = status.map((s) => s.device_code + s.status).join(',');
     if (!S.ready || sig !== lastSig) { lastSig = sig; await refreshData(); } else if (ss !== lastSsig) render();
     lastSsig = ss; S.ready = true; lastOk = Date.now(); fails = 0; lastErr = '';
-  } catch (e) { fails++; lastErr = e?.message || String(e); console.warn('[SAMIRA] API gagal:', lastErr); } finally { busy = false; paintConn(); setTimeout(tick, document.hidden ? CFG.POLL_HIDDEN_MS : Math.min(CFG.POLL_MS * 2 ** Math.min(fails, 3), 30000)); }
+  } catch (e) { fails++; lastErr = e?.message || String(e); console.warn('[SAMIRA] API gagal:', lastErr); } finally { busy = false; paintConn(); setTimeout(tick, document.hidden ? CFG.POLL_HIDDEN_MS : (S.ready ? Math.min(CFG.POLL_MS * 2 ** Math.min(fails, 3), 30000) : Math.min(1500 * Math.max(fails, 1), 5000))); }
 }
 
 /* ---------- Mulai ---------- */
